@@ -89,3 +89,5 @@ BitRate::kilobytesPerSecond(512);
 `BitRate` implements `JsonSerializable`. `Byte` implements `Stringable` and exposes explicit conversion methods for numeric values and formatted strings.
 
 Comparison is exact within PHP's numeric representation; BitRate::approximatelyEquals() is explicitly opt-in. Nonfinite numeric input is rejected. Values beyond exact integer representation use floating-point approximation. Byte::compare() accepts one operand; collection predicates are separate. Transfer times and amounts require nonnegative sizes, rates and durations. The unused language argument was removed.
+
+`Byte::parseWholeBytes(int|string $size): int` converts exact nonnegative byte counts, including fractional SI/IEC units that yield whole bytes. It rejects fractional byte results, overflow, negative counts and malformed units without floating-point rounding. Literals are limited to 512 bytes.

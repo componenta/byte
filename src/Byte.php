@@ -571,6 +571,20 @@ final class Byte implements \Stringable
      *
      * @throws \InvalidArgumentException On unrecognised format or unit.
      */
+    /**
+     * Parse a nonnegative, exact native integer number of bytes.
+     *
+     * Decimal and exponent literals may carry an SI/IEC byte unit. Fractional
+     * units are accepted only when the exact product is a whole byte.
+     * String input is limited to 512 bytes; floats are intentionally excluded.
+     *
+     * @throws \InvalidArgumentException
+     */
+    public static function parseWholeBytes(int|string $size): int
+    {
+        return Internal\WholeByteParser::parse($size);
+    }
+
     public static function parse(self|int|float|string $value): int|float
     {
         if ($value instanceof self) {
