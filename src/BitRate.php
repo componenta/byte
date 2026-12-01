@@ -41,7 +41,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     {
         if (!is_finite($value) || $value < 0) {
             throw new \InvalidArgumentException(
-                "BitRate value must be >= 0, $value given."
+                'BitRate value must be >= 0, ' . self::describeNumber($value) . ' given.'
             );
         }
 
@@ -428,7 +428,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     {
         if (!is_finite($factor) || $factor < 0) {
             throw new \InvalidArgumentException(
-                "Multiply factor must be >= 0, $factor given."
+                'Multiply factor must be >= 0, ' . self::describeNumber($factor) . ' given.'
             );
         }
 
@@ -453,7 +453,7 @@ final class BitRate implements \Stringable, \JsonSerializable
 
         if (!is_finite($divisor) || $divisor < 0) {
             throw new \InvalidArgumentException(
-                "Divisor must be > 0, $divisor given."
+                'Divisor must be > 0, ' . self::describeNumber($divisor) . ' given.'
             );
         }
 
@@ -469,7 +469,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     {
         if (!is_finite($factor) || $factor < 0.0 || $factor > 1.0) {
             throw new \InvalidArgumentException(
-                "Throttle factor must be between 0 and 1, $factor given."
+                'Throttle factor must be between 0 and 1, ' . self::describeNumber($factor) . ' given.'
             );
         }
 
@@ -693,6 +693,11 @@ final class BitRate implements \Stringable, \JsonSerializable
     }
 
     /** Extracts the bps value from any operand type. */
+    private static function describeNumber(int|float $value): string
+    {
+        return is_nan($value) ? 'NAN' : (string) $value;
+    }
+
     private static function operandValue(self|int|float|string $operand): int|float
     {
         if ($operand instanceof self) {
@@ -704,7 +709,7 @@ final class BitRate implements \Stringable, \JsonSerializable
 
             if (!is_finite($result) || $result < 0) {
                 throw new \InvalidArgumentException(
-                    "BitRate value must be >= 0, $result given."
+                    'BitRate value must be >= 0, ' . self::describeNumber($result) . ' given.'
                 );
             }
 
