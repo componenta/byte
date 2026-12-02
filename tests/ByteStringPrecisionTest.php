@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Stdlib\Tests;
+
+use Componenta\Stdlib\BitRateUnit;
+use Componenta\Stdlib\Byte;
+use Componenta\Stdlib\NumericRange;
+
+it('rounds decimal SI size literals once and keeps floating-point values', function (string $literal, float $bytes): void {
+    expect(Byte::fromHumanReadable($literal)->value)->toBe($bytes)
+        ->and(Byte::parse($literal))->toBe($bytes);
+})->with([
+    ['1.001 kB', 1001.0],
+    ['-1.001 kB', -1001.0],
+    ['9007199254740.802 kB', 9007199254740802.0],
+    ['+0.001 KB', 1.0],
+    ['.0001 kB', 0.1],
+    ['1. MB', 1_000_000.0],
+]);
+
+it('retains the numeric, scientific and binary unit value types', function (): void {
+    expect(Byte::parse(1001))->toBe(1001)
+        ->and(Byte::parse(1001.0))->toBe(1001.0)
+        ->and(Byte::parse('1001'))->toBe(1001)
+        ->and(Byte::parse('1001 B'))->toBe(1001)
+        ->and(Byte::parse('1001.0 B'))->toBe(1001.0)
+        ->and(Byte::parse('1e3 B'))->toBe(1000.0)
+        ->and(Byte::parse('1.5e1 kB'))->toBe(15_000.0)
+        ->and(fdiv(1.0, Byte::parse('-0.0 kB')))->toBe(INF)
+        ->and(Byte::parse('1.5 KiB'))->toBe(1536.0)
+        ->and(Byte::parse('1 KiB'))->toBe(1024);
+});
+
+it('retains exact native integers above binary64 precision when a unit is present', function (): void {
+    expect(Byte::fromHumanReadable('9007199254740993 B')->value)->toBe(9007199254740993)
+        ->and(Byte::fromHumanReadable('9007199254741 kB')->value)->toBe(9007199254741000)
+        ->and(Byte::fromHumanReadable(PHP_INT_MIN . ' B')->value)->toBe(PHP_INT_MIN)
+        ->and(Byte::parseWholeBytes('9.007199254740993e12 kB'))->toBe(9007199254740993);
+})->skip(PHP_INT_SIZE !== 8, 'Requires native 64-bit integers.');
+
+it('reports an invalid NaN display rate without PHP diagnostics', function (): void {
+    set_error_handler(static function (int $severity, string $message): never {
+        throw new \ErrorException($message, severity: $severity);
+    });
+
+    try {
+        expect(fn () => BitRateUnit::bestFit(NAN))
+            ->toThrow(\InvalidArgumentException::class, 'Bit-rate value must be >= 0, NAN given.');
+    } finally {
+        restore_error_handler();
+    }
+});
+
+it('admits a native integer range whose exact length equals a small limit', function (): void {
+    $step = intdiv(PHP_INT_MAX, 4) + 1;
+
+    expect(iterator_to_array(NumericRange::values(0, PHP_INT_MAX, $step, 4), false))
+        ->toBe([0, $step, 2 * $step, 3 * $step]);
+});
+
+it('counts signed endpoint ranges without overflowing the native width', function (): void {
+    $values = NumericRange::values(PHP_INT_MIN, PHP_INT_MAX - 1, PHP_INT_MAX, 3);
+    expect(iterator_to_array($values, false))->toBe([PHP_INT_MIN, -1, PHP_INT_MAX - 1]);
+
+    $step = intdiv(PHP_INT_MAX, 2) + 2;
+    $overLimit = NumericRange::values(PHP_INT_MIN + 2, PHP_INT_MAX - 1, $step, 3);
+    expect(fn () => $overLimit->current())
+        ->toThrow(\InvalidArgumentException::class, 'Range exceeds the maximum number of elements.');
+});
+
+it('preflights the inclusive integer boundary without collecting the range', function (): void {
+    $limit = 1_000_000;
+    $step = 1 << 40;
+    $end = $step * $limit - 1;
+
+    expect(NumericRange::values(0, $end, $step, $limit)->current())->toBe(0)
+        ->and(fn () => NumericRange::values(0, $end + 1, $step, $limit)->current())
+        ->toThrow(\InvalidArgumentException::class, 'Range exceeds the maximum number of elements.');
+})->skip(PHP_INT_SIZE !== 8, 'Requires native 64-bit integers.');

@@ -115,8 +115,9 @@ enum BitRateUnit: string
     public static function bestFit(int|float $bitsPerSecond, bool $bitFamily = true): self
     {
         if (!is_finite($bitsPerSecond) || $bitsPerSecond < 0) {
+            $value = is_nan($bitsPerSecond) ? 'NAN' : (string) $bitsPerSecond;
             throw new \InvalidArgumentException(
-                "Bit-rate value must be >= 0, {$bitsPerSecond} given."
+                "Bit-rate value must be >= 0, {$value} given."
             );
         }
 

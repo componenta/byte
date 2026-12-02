@@ -30,19 +30,24 @@ final class NumericRange
             }
         }
 
-        $distance = $end - $start;
-        $estimate = is_finite($distance)
-            ? $distance / $step
-            : $end / $step - $start / $step;
+        $integerRange = is_int($start) && is_int($end) && is_int($step);
+        if ($integerRange) {
+            $tooLong = self::integerRangeExceedsLimit($start, $end, $step, $limit);
+        } else {
+            $distance = $end - $start;
+            $estimate = is_finite($distance)
+                ? $distance / $step
+                : $end / $step - $start / $step;
+            $tooLong = !is_finite($estimate) || $estimate >= $limit;
+        }
 
         // Reject enormous requests before allocating objects. The loop enforces
         // the exact limit independently of floating-point estimate error.
-        if (!is_finite($estimate) || $estimate >= $limit) {
+        if ($tooLong) {
             throw new \InvalidArgumentException('Range exceeds the maximum number of elements.');
         }
 
         $current = $start;
-        $integerRange = is_int($start) && is_int($end) && is_int($step);
         for ($i = 0; ; ++$i) {
             if ($i >= $limit) {
                 throw new \InvalidArgumentException('Range exceeds the maximum number of elements.');
@@ -72,5 +77,18 @@ final class NumericRange
             }
             $current = $next;
         }
+    }
+
+    private static function integerRangeExceedsLimit(int $start, int $end, int $step, int $limit): bool
+    {
+        if ($start >= 0 || $end <= PHP_INT_MAX + $start) {
+            return intdiv($end - $start, $step) >= $limit;
+        }
+
+        // The span crosses zero. Count whole steps on each side before combining remainders.
+        $wholeSteps = intdiv($end, $step) - intdiv($start, $step);
+
+        return $wholeSteps >= $limit
+            || ($wholeSteps === $limit - 1 && $end % $step >= $step + $start % $step);
     }
 }

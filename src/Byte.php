@@ -565,13 +565,6 @@ final class Byte implements \Stringable
 
 
     /**
-     * Parses a Byte instance, a numeric value, or a human-readable string into a raw byte count.
-     *
-     * Accepted string formats: "1024", "5 MB", "1.5GB", "256kB".
-     *
-     * @throws \InvalidArgumentException On unrecognised format or unit.
-     */
-    /**
      * Parse a nonnegative, exact native integer number of bytes.
      *
      * Decimal and exponent literals may carry an SI/IEC byte unit. Fractional
@@ -585,6 +578,13 @@ final class Byte implements \Stringable
         return Internal\WholeByteParser::parse($size);
     }
 
+    /**
+     * Parses a Byte instance, a numeric value, or a human-readable string into a raw byte count.
+     *
+     * Accepted string formats: "1024", "5 MB", "1.5GB", "256kB".
+     *
+     * @throws \InvalidArgumentException On unrecognised format or unit.
+     */
     public static function parse(self|int|float|string $value): int|float
     {
         if ($value instanceof self) {
@@ -599,7 +599,16 @@ final class Byte implements \Stringable
             throw new \InvalidArgumentException('Expected a number followed by a byte unit.');
         }
 
-        return self::finite(($matches[1] + 0) * self::multiplierFor($matches[2]));
+        /** @var numeric-string $number The pattern accepts decimal or scientific numeric tokens. */
+        $number = $matches[1];
+        $unit = self::resolveUnit($matches[2]);
+        if (str_contains($number, '.') && strpbrk($number, 'eE') === false
+            && $unit !== ByteUnit::B && !$unit->isBinary()) {
+            // Apply the scale before rounding and normalize signed zero as on the other paths.
+            return self::finite((float) ($number . 'e' . (3 * $unit->exponent())) + 0.0);
+        }
+
+        return self::finite(($number + 0) * $unit->multiplier());
     }
 
     private static function finite(int|float $value): int|float

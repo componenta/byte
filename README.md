@@ -46,6 +46,8 @@ $b = Byte::fromBits(8_000);
 $c = Byte::from(2, 'GB');
 ```
 
+Plain decimal strings with SI units are scaled before conversion to `float`. For example, `Byte::fromHumanReadable('1.001 kB')->value` is `1001.0`. Integer inputs and integer strings keep integer results when the value, unit multiplier and result fit the native `int` range. Scientific notation and other floating-point inputs are subject to PHP floating-point precision. Use `Byte::parseWholeBytes()` for exact, nonnegative native integer counts.
+
 ## Byte Operations
 
 `Byte` supports:
