@@ -670,9 +670,12 @@ final class BitRate implements \Stringable, \JsonSerializable
 
         $unit = BitRateUnit::fromLabel($matches[2]);
 
-        $result = ($matches[1] + 0) * $unit->bitsFactor();
-        if (!is_finite($result)) {
-            throw new \InvalidArgumentException('Bit rate must be finite.');
+        try {
+            // Every rate unit factor is an exact integer below 2^53,
+            // including the float representation on 32-bit PHP.
+            $result = NumberParser::scaleDecimal($matches[1], sprintf('%.0F', $unit->bitsFactor()), allowUnderflow: true);
+        } catch (NumberOverflowException $error) {
+            throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
         }
         return [$result, $unit];
     }
