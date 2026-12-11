@@ -30,24 +30,30 @@ enum BitRateUnit: string
     case GBPS_BYTE = 'GBps';
     case TBPS_BYTE = 'TBps';
 
-    /**
-     * Returns the multiplier used to convert this unit to bits per second.
-     */
+    /** Canonical exact bit-per-second coefficients on either native width. */
+    private const array FACTORS = [
+        'bps' => 1,
+        'Kbps' => 1_000,
+        'Mbps' => 1_000_000,
+        'Gbps' => 1_000_000_000,
+        'Tbps' => '1000000000000',
+        'Bps' => 8,
+        'KBps' => 8_000,
+        'MBps' => 8_000_000,
+        'GBps' => '8000000000',
+        'TBps' => '8000000000000',
+    ];
+
+    /** Returns the native representation of the bits-per-second factor. */
     public function bitsFactor(): int|float
     {
-        return match ($this) {
-            self::BPS  => 1,
-            self::KBPS => 1_000,
-            self::MBPS => 1_000_000,
-            self::GBPS => 1_000_000_000,
-            self::TBPS => 1_000_000_000_000,
+        return self::FACTORS[$this->value] + 0;
+    }
 
-            self::BPS_BYTE  => 8,
-            self::KBPS_BYTE => 8_000,
-            self::MBPS_BYTE => 8_000_000,
-            self::GBPS_BYTE => 8_000_000_000,
-            self::TBPS_BYTE => 8_000_000_000_000,
-        };
+    /** Returns the exact decimal integer factor without narrowing. */
+    public function decimalBitsFactor(): string
+    {
+        return (string) self::FACTORS[$this->value];
     }
 
     /**
@@ -88,6 +94,11 @@ enum BitRateUnit: string
      */
     public static function fromLabel(string $label): self
     {
+        // Canonical labels need no case or alias normalization.
+        $canonical = self::tryFrom($label);
+        if ($canonical !== null) {
+            return $canonical;
+        }
         $normalized = self::normalizeLabel($label);
 
         return match ($normalized) {

@@ -49,39 +49,40 @@ enum ByteUnit: string implements ByteUnitInterface
         return str_ends_with($this->value, 'iB');
     }
 
+    /**
+     * Canonical exact factors. Values outside the signed 32-bit range
+     * are decimal strings, so neither native width loses the coefficient.
+     */
+    private const array FACTORS = [
+        'B' => 1,
+        'kB' => 1_000,
+        'MB' => 1_000_000,
+        'GB' => 1_000_000_000,
+        'TB' => '1000000000000',
+        'PB' => '1000000000000000',
+        'EB' => '1000000000000000000',
+        'ZB' => '1000000000000000000000',
+        'YB' => '1000000000000000000000000',
+        'KiB' => 1_024,
+        'MiB' => 1_048_576,
+        'GiB' => 1_073_741_824,
+        'TiB' => '1099511627776',
+        'PiB' => '1125899906842624',
+        'EiB' => '1152921504606846976',
+        'ZiB' => '1180591620717411303424',
+        'YiB' => '1208925819614629174706176',
+    ];
+
+    /** Nearest native representation of the exact unit factor. */
     public function multiplier(): int|float
     {
-        return match ($this) {
-            self::B => 1,
-            self::KB => 1_000,
-            self::MB => 1_000_000,
-            self::GB => 1_000_000_000,
-            self::TB => 1_000_000_000_000,
-            self::PB => 1_000_000_000_000_000,
-            self::EB => 1_000_000_000_000_000_000,
-            self::ZB => 1e21,
-            self::YB => 1e24,
-            self::KIB => 1_024,
-            self::MIB => 1_048_576,
-            self::GIB => 1_073_741_824,
-            self::TIB => 1_099_511_627_776,
-            self::PIB => 1_125_899_906_842_624,
-            self::EIB => 1_152_921_504_606_846_976,
-            self::ZIB => 1_180_591_620_717_411_303_424.0,
-            self::YIB => 1_208_925_819_614_629_174_706_176.0,
-        };
+        return self::FACTORS[$this->value] + 0;
     }
 
     /** Exact positive decimal integer factor, including YB and YiB. */
     public function decimalMultiplier(): string
     {
-        // YB is the only factor that cannot be reconstructed exactly from
-        // its native representation. The others are exact even on 32-bit PHP.
-        if ($this === self::YB) {
-            return '1000000000000000000000000';
-        }
-        $factor = $this->multiplier();
-        return is_int($factor) ? (string) $factor : sprintf('%.0F', $factor);
+        return (string) self::FACTORS[$this->value];
     }
 
     public static function fromLabel(string $label): self
