@@ -610,6 +610,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     }
 
     /**
+     * @param array<self|int|float|string> $rates
      * @throws \InvalidArgumentException If the array is empty.
      */
     public static function average(array $rates, BitRateUnit $displayUnit = BitRateUnit::MBPS): self
@@ -622,6 +623,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     }
 
     /**
+     * @param array<self|int|float|string> $rates
      * @throws \InvalidArgumentException If the array is empty.
      */
     public static function maximum(array $rates, BitRateUnit $displayUnit = BitRateUnit::MBPS): self
@@ -635,6 +637,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     }
 
     /**
+     * @param array<self|int|float|string> $rates
      * @throws \InvalidArgumentException If the array is empty.
      */
     public static function minimum(array $rates, BitRateUnit $displayUnit = BitRateUnit::MBPS): self
