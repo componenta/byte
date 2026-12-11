@@ -186,13 +186,7 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     public function to(BitRateUnit $unit, ?int $precision = null, string $delim = ' '): string
     {
-        $converted = $this->value / $unit->bitsFactor();
-
-        if ($precision !== null) {
-            $converted = NativeMath::round($converted, $precision, mode: NativeResultMode::PreferInteger);
-        }
-
-        return $converted . $delim . $unit->value;
+        return $this->getRateValue($unit, $precision) . $delim . $unit->value;
     }
 
     public function toKbps(?int $precision = null, string $delim = ' '): string { return $this->to(BitRateUnit::KBPS, $precision, $delim); }
@@ -208,7 +202,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     public function toBits(): int|float { return $this->value; }
 
     /** Raw value in bytes per second. */
-    public function toBytes(): int|float { return $this->value / 8; }
+    public function toBytes(): int|float { return $this->getRateValue(BitRateUnit::BPS_BYTE); }
 
     /**
      * Returns the value rounded to the nearest integer bits per second.
@@ -238,7 +232,11 @@ final class BitRate implements \Stringable, \JsonSerializable
     /** Raw numeric value in the given unit without formatting. */
     public function getRateValue(BitRateUnit $unit, ?int $precision = null): float|int
     {
-        $value = $this->value / $unit->bitsFactor();
+        $value = NativeMath::divide(
+            $this->value,
+            $unit->bitsFactor(),
+            is_int($this->value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked,
+        );
         return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::PreferInteger) : $value;
     }
 
@@ -649,7 +647,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     /**
      * Parses a human-readable rate string into [bitsPerSecond, BitRateUnit].
      *
-     * Accepts the same numeric grammar as Byte::parseValue():
+     * Accepts unsigned decimal or scientific values:
      * optional leading dot (.5), scientific notation (1e3), unit labels of
      * any length. Examples: "10 Mbps", ".5 Gbps", "1e3 kbps", "100MBps".
      *
@@ -693,7 +691,13 @@ final class BitRate implements \Stringable, \JsonSerializable
         }
 
         if (is_numeric($operand)) {
-            $result = $operand + 0;
+            try {
+                $result = is_string($operand)
+                    ? NumberParser::scaleDecimal($operand, '1', allowUnderflow: true) + 0
+                    : $operand + 0;
+            } catch (NumberOverflowException $error) {
+                throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
+            }
 
             if (!is_finite($result) || $result < 0) {
                 throw new \InvalidArgumentException(

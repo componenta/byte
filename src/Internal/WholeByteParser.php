@@ -27,8 +27,7 @@ final class WholeByteParser
             throw new InvalidArgumentException('Invalid whole-byte size.');
         }
         $literal = trim($size, " \t\r\n\v\f");
-        if (preg_match('/\A(?<sign>[+-]?)(?<whole>[0-9]*)(?:\.(?<fraction>[0-9]*))?(?:[eE](?<exponent>[+-]?[0-9]+))?(?:[ \t]*(?<unit>[A-Za-z]{1,3}))?\z/', $literal, $parts, PREG_UNMATCHED_AS_NULL) !== 1
-            || ($parts['whole'] === '' && ($parts['fraction'] ?? '') === '')) {
+        if (preg_match('/\A(?<number>[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(?:[ \t]*(?<unit>[A-Za-z]{1,3}))?\z/', $literal, $parts, PREG_UNMATCHED_AS_NULL) !== 1) {
             throw new InvalidArgumentException('Invalid whole-byte size.');
         }
 
@@ -38,48 +37,14 @@ final class WholeByteParser
             throw new InvalidArgumentException('Unsupported byte unit.');
         }
 
-        $fraction = $parts['fraction'] ?? '';
-        $digits = ltrim($parts['whole'] . $fraction, '0');
-        if ($digits === '') {
-            return 0;
-        }
-        if ($parts['sign'] === '-') {
-            throw new InvalidArgumentException('Byte count cannot be negative.');
-        }
-
-        $exponent = $parts['exponent'] ?? '0';
-        if (strlen(ltrim($exponent, '+-0')) > 4) {
-            throw new InvalidArgumentException('Byte count is not a representable whole integer.');
-        }
-        $scale = (int) $exponent - strlen($fraction);
-
-        if ($unit->isBinary()) {
-            // Multiply a decimal coefficient by 1024 at most eight times.
-            // Every intermediate carry is bounded by 1023.
-            for ($i = 0; $i < $unit->exponent(); ++$i) {
-                $digits = self::multiply1024($digits);
-            }
-        } else {
-            // SI multipliers are powers of ten; no arithmetic is necessary.
-            $scale += 3 * $unit->exponent();
-        }
-
         try {
-            return NumberParser::parseInt($digits . 'e' . $scale);
+            $bytes = NumberParser::scaleDecimalToInt($parts['number'], $unit->decimalMultiplier());
         } catch (NumberExceptionInterface $error) {
             throw new InvalidArgumentException('Byte count must be a representable whole integer.', previous: $error);
         }
-    }
-
-    private static function multiply1024(string $digits): string
-    {
-        $reversed = '';
-        $carry = 0;
-        for ($i = strlen($digits) - 1; $i >= 0; --$i) {
-            $product = ((int) $digits[$i]) * 1024 + $carry;
-            $reversed .= (string) ($product % 10);
-            $carry = intdiv($product, 10);
+        if ($bytes < 0) {
+            throw new InvalidArgumentException('Byte count cannot be negative.');
         }
-        return ($carry === 0 ? '' : (string) $carry) . strrev($reversed);
+        return $bytes;
     }
 }

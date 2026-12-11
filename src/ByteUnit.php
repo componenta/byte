@@ -54,6 +54,16 @@ enum ByteUnit: string implements ByteUnitInterface
         return ($this->isBinary() ? 1024 : 1000) ** $this->exponent();
     }
 
+    /** Exact positive decimal integer factor, including YB and YiB. */
+    public function decimalMultiplier(): string
+    {
+        // IEC powers of two are exactly representable even above the native
+        // integer range. SI powers of ten must not be reconstructed from float.
+        return $this->isBinary()
+            ? sprintf('%.0F', $this->multiplier())
+            : '1' . str_repeat('0', 3 * $this->exponent());
+    }
+
     public static function fromLabel(string $label): self
     {
         $label = trim($label);

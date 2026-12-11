@@ -7,6 +7,7 @@ namespace Componenta\Stdlib;
 use Componenta\Number\Exception\NumberOverflowException;
 use Componenta\Number\NativeMath;
 use Componenta\Number\NativeResultMode;
+use Componenta\Number\NumberParser;
 use Componenta\Number\NumericAggregate;
 use Componenta\Number\NumericComparator;
 
@@ -146,7 +147,7 @@ final class Byte implements \Stringable
 
     public static function fromBits(int|float $bits): self
     {
-        return new self($bits / 8);
+        return new self(NativeMath::divide($bits, 8, is_int($bits) ? NativeResultMode::PreferInteger : NativeResultMode::Checked));
     }
 
     /**
@@ -183,14 +184,7 @@ final class Byte implements \Stringable
     public function to(string|ByteUnit $unit = 'B', ?int $precision = null, string $delim = ' '): string
     {
         $resolved = self::resolveUnit($unit);
-        $label = $resolved->label();
-        $converted = $this->value / $resolved->multiplier();
-
-        if ($precision !== null) {
-            $converted = NativeMath::round($converted, $precision, mode: NativeResultMode::PreferInteger);
-        }
-
-        return $converted . $delim . $label;
+        return $this->getValue($resolved, $precision) . $delim . $resolved->label();
     }
 
     public function toKb(?int $precision = null, string $delim = ' '): string
@@ -240,7 +234,11 @@ final class Byte implements \Stringable
      */
     public function getValue(string|ByteUnit $unit, ?int $precision = null): float|int
     {
-        $value = $this->value / self::resolveUnit($unit)->multiplier();
+        $value = NativeMath::divide(
+            $this->value,
+            self::resolveUnit($unit)->multiplier(),
+            is_int($this->value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked,
+        );
 
         return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::PreferInteger) : $value;
     }
@@ -257,7 +255,8 @@ final class Byte implements \Stringable
     public static function humanize(int|float $bytes, int $precision = 2, string $delim = ' '): string
     {
         $unit = ByteUnit::bestFit(abs($bytes));
-        $value = NativeMath::round($bytes / $unit->multiplier(), $precision, mode: NativeResultMode::PreferInteger);
+        $value = NativeMath::divide($bytes, $unit->multiplier(), is_int($bytes) ? NativeResultMode::PreferInteger : NativeResultMode::Checked);
+        $value = NativeMath::round($value, $precision, mode: NativeResultMode::PreferInteger);
 
         return $value . $delim . $unit->label();
     }
@@ -602,24 +601,29 @@ final class Byte implements \Stringable
             return $value->value;
         }
 
-        if (is_numeric($value)) {
+        if (!is_string($value)) {
             return self::finite($value + 0);
+        }
+
+        if (is_numeric($value)) {
+            return self::parseScaled($value, ByteUnit::B);
         }
 
         if (!preg_match('/\A([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-z]{1,3})\z/', trim($value), $matches)) {
             throw new \InvalidArgumentException('Expected a number followed by a byte unit.');
         }
 
-        /** @var numeric-string $number The pattern accepts decimal or scientific numeric tokens. */
-        $number = $matches[1];
-        $unit = self::resolveUnit($matches[2]);
-        if (str_contains($number, '.') && strpbrk($number, 'eE') === false
-            && $unit !== ByteUnit::B && !$unit->isBinary()) {
-            // Apply the scale before rounding and normalize signed zero as on the other paths.
-            return self::finite((float) ($number . 'e' . (3 * $unit->exponent())) + 0.0);
-        }
+        return self::parseScaled($matches[1], self::resolveUnit($matches[2]));
+    }
 
-        return self::finite(($number + 0) * $unit->multiplier());
+    private static function parseScaled(string $number, ByteUnit $unit): int|float
+    {
+        try {
+            // Byte normalizes negative zero on construction, as before.
+            return NumberParser::scaleDecimal($number, $unit->decimalMultiplier(), allowUnderflow: true) + 0;
+        } catch (NumberOverflowException $error) {
+            throw new \InvalidArgumentException('Byte size must be finite.', previous: $error);
+        }
     }
 
     private static function finite(int|float $value): int|float
