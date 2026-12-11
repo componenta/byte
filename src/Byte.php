@@ -56,42 +56,42 @@ final class Byte implements \Stringable
 
     public static function kb(int|float $value): self
     {
-        return new self($value * self::multiplierFor('kB'));
+        return self::from($value, ByteUnit::KB);
     }
 
     public static function mb(int|float $value): self
     {
-        return new self($value * self::multiplierFor('MB'));
+        return self::from($value, ByteUnit::MB);
     }
 
     public static function gb(int|float $value): self
     {
-        return new self($value * self::multiplierFor('GB'));
+        return self::from($value, ByteUnit::GB);
     }
 
     public static function tb(int|float $value): self
     {
-        return new self($value * self::multiplierFor('TB'));
+        return self::from($value, ByteUnit::TB);
     }
 
     public static function pb(int|float $value): self
     {
-        return new self($value * self::multiplierFor('PB'));
+        return self::from($value, ByteUnit::PB);
     }
 
     public static function eb(int|float $value): self
     {
-        return new self($value * self::multiplierFor('EB'));
+        return self::from($value, ByteUnit::EB);
     }
 
     public static function zb(int|float $value): self
     {
-        return new self($value * self::multiplierFor('ZB'));
+        return self::from($value, ByteUnit::ZB);
     }
 
     public static function yb(int|float $value): self
     {
-        return new self($value * self::multiplierFor('YB'));
+        return self::from($value, ByteUnit::YB);
     }
 
     /**
@@ -101,7 +101,7 @@ final class Byte implements \Stringable
      */
     public static function from(int|float $value, string|ByteUnit $unit): self
     {
-        return new self($value * self::multiplierFor($unit));
+        return new self(self::convertUnit($value, self::resolveUnit($unit), false));
     }
 
     /**
@@ -236,11 +236,7 @@ final class Byte implements \Stringable
      */
     public function getValue(string|ByteUnit $unit, ?int $precision = null): float|int
     {
-        $value = NativeMath::divide(
-            $this->value,
-            self::resolveUnit($unit)->multiplier(),
-            is_int($this->value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked,
-        );
+        $value = self::convertUnit($this->value, self::resolveUnit($unit), true);
 
         return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::PreferInteger) : $value;
     }
@@ -248,7 +244,11 @@ final class Byte implements \Stringable
     /** Converts bytes to bits. */
     public function toBits(): int|float
     {
-        return self::finite($this->value * 8);
+        try {
+            return NativeMath::multiply($this->value, 8, is_int($this->value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked);
+        } catch (NumberOverflowException $error) {
+            throw new \InvalidArgumentException('Byte size must be finite.', previous: $error);
+        }
     }
 
     /**
@@ -257,7 +257,7 @@ final class Byte implements \Stringable
     public static function humanize(int|float $bytes, int $precision = 2, string $delim = ' '): string
     {
         $unit = ByteUnit::bestFit(abs($bytes));
-        $value = NativeMath::divide($bytes, $unit->multiplier(), is_int($bytes) ? NativeResultMode::PreferInteger : NativeResultMode::Checked);
+        $value = self::convertUnit($bytes, $unit, true);
         $value = NativeMath::round($value, $precision, mode: NativeResultMode::PreferInteger);
 
         return $value . $delim . $unit->label();
@@ -641,9 +641,24 @@ final class Byte implements \Stringable
         return $value;
     }
 
-    private static function multiplierFor(string|ByteUnit $unit): int|float
+    private static function convertUnit(int|float $value, ByteUnit $unit, bool $divide): int|float
     {
-        return self::resolveUnit($unit)->multiplier();
+        if ($unit === ByteUnit::B) {
+            return self::finite($value);
+        }
+        $mode = is_int($value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked;
+        try {
+            if (!$unit->isBinary()) {
+                return NativeMath::scaleByPowerOfTen($value, ($divide ? -3 : 3) * $unit->exponent(), $mode);
+            }
+            // IEC factors are powers of two, exactly represented at every unit.
+            $factor = $unit->multiplier();
+            return $divide
+                ? NativeMath::divide($value, $factor, $mode)
+                : NativeMath::multiply($value, $factor, $mode);
+        } catch (NumberOverflowException $error) {
+            throw new \InvalidArgumentException('Byte size must be finite.', previous: $error);
+        }
     }
 
     private static function resolveUnit(string|ByteUnit $unit): ByteUnit

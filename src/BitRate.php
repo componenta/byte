@@ -59,51 +59,51 @@ final class BitRate implements \Stringable, \JsonSerializable
     }
     public static function bps(int|float $value, BitRateUnit $displayUnit = BitRateUnit::BPS): self
     {
-        return new self($value * BitRateUnit::BPS->bitsFactor(), $displayUnit);
+        return new self($value, $displayUnit);
     }
 
     public static function kbps(int|float $value, BitRateUnit $displayUnit = BitRateUnit::KBPS): self
     {
-        return new self($value * BitRateUnit::KBPS->bitsFactor(), $displayUnit);
+        return self::from($value, BitRateUnit::KBPS, $displayUnit);
     }
 
     public static function mbps(int|float $value, BitRateUnit $displayUnit = BitRateUnit::MBPS): self
     {
-        return new self($value * BitRateUnit::MBPS->bitsFactor(), $displayUnit);
+        return self::from($value, BitRateUnit::MBPS, $displayUnit);
     }
 
     public static function gbps(int|float $value, BitRateUnit $displayUnit = BitRateUnit::GBPS): self
     {
-        return new self($value * BitRateUnit::GBPS->bitsFactor(), $displayUnit);
+        return self::from($value, BitRateUnit::GBPS, $displayUnit);
     }
 
     public static function tbps(int|float $value, BitRateUnit $displayUnit = BitRateUnit::TBPS): self
     {
-        return new self($value * BitRateUnit::TBPS->bitsFactor(), $displayUnit);
+        return self::from($value, BitRateUnit::TBPS, $displayUnit);
     }
     public static function bytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::BPS_BYTE): self
     {
-        return new self($value * BitRateUnit::BPS_BYTE->bitsFactor(), $displayUnit);
+        return self::from($value, BitRateUnit::BPS_BYTE, $displayUnit);
     }
 
     public static function kilobytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::KBPS_BYTE): self
     {
-        return new self($value * BitRateUnit::KBPS_BYTE->bitsFactor(), $displayUnit);
+        return self::from($value, BitRateUnit::KBPS_BYTE, $displayUnit);
     }
 
     public static function megabytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::MBPS_BYTE): self
     {
-        return new self($value * BitRateUnit::MBPS_BYTE->bitsFactor(), $displayUnit);
+        return self::from($value, BitRateUnit::MBPS_BYTE, $displayUnit);
     }
 
     public static function gigabytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::GBPS_BYTE): self
     {
-        return new self($value * BitRateUnit::GBPS_BYTE->bitsFactor(), $displayUnit);
+        return self::from($value, BitRateUnit::GBPS_BYTE, $displayUnit);
     }
 
     public static function terabytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::TBPS_BYTE): self
     {
-        return new self($value * BitRateUnit::TBPS_BYTE->bitsFactor(), $displayUnit);
+        return self::from($value, BitRateUnit::TBPS_BYTE, $displayUnit);
     }
 
 
@@ -113,7 +113,19 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     public static function from(int|float $value, BitRateUnit $unit, ?BitRateUnit $displayUnit = null): self
     {
-        return new self($value * $unit->bitsFactor(), $displayUnit ?? $unit);
+        if (!is_finite($value) || $value < 0) {
+            throw new \InvalidArgumentException(
+                'BitRate value must be >= 0, ' . self::describeNumber($value) . ' given.'
+            );
+        }
+        try {
+            // All rate factors are exactly representable. Retain the float
+            // representation of a float input, including signed zero.
+            $bps = NativeMath::multiply($value, $unit->bitsFactor(), is_int($value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked);
+        } catch (NumberOverflowException $error) {
+            throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
+        }
+        return new self($bps, $displayUnit ?? $unit);
     }
 
     /**
@@ -124,7 +136,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     public static function fromLabel(int|float $value, string $unit, ?BitRateUnit $displayUnit = null): self
     {
         $resolved = BitRateUnit::fromLabel($unit);
-        return new self($value * $resolved->bitsFactor(), $displayUnit ?? $resolved);
+        return self::from($value, $resolved, $displayUnit);
     }
 
     /**
