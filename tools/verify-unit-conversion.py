@@ -129,14 +129,45 @@ def cases(width):
     literals = ['0', '-0.0', '1', '9', '1.001', '1.001e0', '.125', '0.0009765625',
                 '9007199254740.802', '9007199254740993', '1e-330', '1e308', '1e-1000',
                 '999999999999999999999999999999', '1' + '0'*90 + '1e-90']
+    # Exercise both sides of the binary exponent-shift shortcut. These
+    # are exact decimal spellings of rational dyadic rounding boundaries,
+    # not the rounded results produced by the PHP implementation.
+    def decimal_dyadic(value):
+        power = value.denominator.bit_length() - 1
+        assert value.denominator == 1 << power
+        return str(value.numerator * 5**power) + 'e-' + str(power)
+
+    normal = Fraction(1, 1 << 1022)
+    subnormal_step = Fraction(1, 1 << 1074)
+    for offset in (-4, -2, -1, 0, 1, 2, 4):
+        value = normal + offset * subnormal_step / 4
+        literals.extend((decimal_dyadic(value), decimal_dyadic(-value)))
+    # Binary64 finite/infinite rounding threshold. Shift it back by
+    # several IEC factors; test at and on either side of the midpoint.
+    overflow_midpoint = Fraction((1 << 1024) - (1 << 970))
+    for shift in (0, 10, 20, 40, 50):
+        midpoint = overflow_midpoint / (1 << shift)
+        delta = Fraction(1 << (968 - shift))
+        for value in (midpoint - delta, midpoint, midpoint + delta):
+            literals.extend((decimal_dyadic(value), decimal_dyadic(-value)))
+    for _ in range(160):
+        coefficient = rng.randint(1, 10 ** rng.randint(1, 36) - 1)
+        literal = f'{coefficient}e{rng.randint(-370, 310)}'
+        literals.extend((literal, '-' + literal))
+
     for literal in literals:
         exact = Fraction(literal)
         integer = not any(c in literal for c in '.eE')
         for name, factor in BYTE.items():
             scaled = exact * factor
             expected = representation(scaled, integer, lo, hi, error='invalid')
+            # Byte normalizes negative zero on storage, including a
+            # nonzero negative decimal that underflows during conversion.
+            if expected == ['f', '8000000000000000']:
+                expected = ['f', '0000000000000000']
             yield row('byte-parse', literal, name, True, expected)
-            whole = (['i', str(scaled.numerator)] if scaled.denominator == 1 and 0 <= scaled <= hi
+            whole = (['i', str(scaled.numerator)]
+                     if len(literal + ' ' + name) <= 512 and scaled.denominator == 1 and 0 <= scaled <= hi
                      else ['e', 'invalid'])
             yield row('whole-parse', literal, name, True, whole)
         # Rate unit literals use unsigned syntax; negative zero is not a

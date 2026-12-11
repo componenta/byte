@@ -22,14 +22,14 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: componenta/number
-          ref: 902a4ddace61813b4e17b7047d7a5b1e4d75a048
+          ref: dc8c966e75f8e8229edf0840026911848b7d7da2
           path: .integration-number
           persist-credentials: false
       - name: Install unpublished Number only in the disposable CI checkout
         if: github.ref == 'refs/heads/refactor/unify-byte-number'
         run: |
           set -euo pipefail
-          test "$(git -C .integration-number rev-parse HEAD)" = "902a4ddace61813b4e17b7047d7a5b1e4d75a048"
+          test "$(git -C .integration-number rev-parse HEAD)" = "dc8c966e75f8e8229edf0840026911848b7d7da2"
           composer config --json repositories.unified-number '{"type":"path","url":".integration-number","options":{"symlink":false,"versions":{"componenta/number":"1.2.0"}}}'
       - run: composer update --no-interaction --no-progress --prefer-dist
       - name: Verify the exact installed Number candidate
