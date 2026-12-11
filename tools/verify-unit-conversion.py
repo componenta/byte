@@ -168,6 +168,20 @@ def cases(width):
         literal = f'{coefficient}e{rng.randint(-370, 310)}'
         literals.extend((literal, '-' + literal))
 
+    # Additional plain decimal spellings exercise scale-before-rounding
+    # without scientific notation. Separate PRNG keeps all prior cases intact.
+    plain_rng = random.Random(42717)
+    for _ in range(160):
+        digits = str(plain_rng.randint(1, 10 ** plain_rng.randint(1, 36) - 1))
+        position = plain_rng.randint(-350, 310)
+        if position <= 0:
+            plain = '0.' + '0' * (-position) + digits
+        elif position >= len(digits):
+            plain = digits + '0' * (position - len(digits)) + '.0'
+        else:
+            plain = digits[:position] + '.' + digits[position:]
+        literals.extend((plain, '-' + plain))
+
     for literal in literals:
         exact = Fraction(literal)
         integer = not any(c in literal for c in '.eE')
