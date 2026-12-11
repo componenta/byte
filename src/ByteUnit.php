@@ -75,11 +75,13 @@ enum ByteUnit: string implements ByteUnitInterface
     /** Exact positive decimal integer factor, including YB and YiB. */
     public function decimalMultiplier(): string
     {
-        // IEC powers of two are exactly representable even above the native
-        // integer range. SI powers of ten must not be reconstructed from float.
-        return $this->isBinary()
-            ? sprintf('%.0F', $this->multiplier())
-            : '1' . str_repeat('0', 3 * $this->exponent());
+        // YB is the only factor that cannot be reconstructed exactly from
+        // its native representation. The others are exact even on 32-bit PHP.
+        if ($this === self::YB) {
+            return '1000000000000000000000000';
+        }
+        $factor = $this->multiplier();
+        return is_int($factor) ? (string) $factor : sprintf('%.0F', $factor);
     }
 
     public static function fromLabel(string $label): self

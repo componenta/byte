@@ -6,6 +6,8 @@ namespace Componenta\Stdlib;
 
 use Componenta\Number\Exception\NumberOverflowException;
 use Componenta\Number\Exception\NumberExceptionInterface;
+use Componenta\Number\FloatMath;
+use Componenta\Number\IntegerMath;
 use Componenta\Number\NativeMath;
 use Componenta\Number\NativeResultMode;
 use Componenta\Number\NumericAggregate;
@@ -46,12 +48,30 @@ final class BitRate implements \Stringable, \JsonSerializable
     /**
      * @throws \InvalidArgumentException If the resolved value is negative.
      */
-    private function __construct(int|float $value, BitRateUnit $displayUnit)
+    private function __construct(int|float $value, BitRateUnit $displayUnit, ?BitRateUnit $sourceUnit = null)
     {
         if (!is_finite($value) || $value < 0) {
             throw new \InvalidArgumentException(
                 'BitRate value must be >= 0, ' . self::describeNumber($value) . ' given.'
             );
+        }
+
+        if ($sourceUnit !== null && $sourceUnit !== BitRateUnit::BPS && $value !== 0) {
+            // Unit factors are positive and exactly representable on both
+            // integer widths. Scaling preserves the validated sign; the
+            // shared Number arithmetic validates the finite result.
+            $factor = $sourceUnit->bitsFactor();
+            try {
+                if (is_float($value)) {
+                    $value = FloatMath::multiply($value, $factor);
+                } elseif (is_int($factor)) {
+                    $value = IntegerMath::multiply($value, $factor, NativeResultMode::PreferInteger);
+                } else {
+                    $value = NativeMath::multiply($value, $factor, NativeResultMode::PreferInteger);
+                }
+            } catch (NumberOverflowException $error) {
+                throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
+            }
         }
 
         $this->value       = $value;
@@ -64,46 +84,46 @@ final class BitRate implements \Stringable, \JsonSerializable
 
     public static function kbps(int|float $value, BitRateUnit $displayUnit = BitRateUnit::KBPS): self
     {
-        return self::from($value, BitRateUnit::KBPS, $displayUnit);
+        return new self($value, $displayUnit, BitRateUnit::KBPS);
     }
 
     public static function mbps(int|float $value, BitRateUnit $displayUnit = BitRateUnit::MBPS): self
     {
-        return self::from($value, BitRateUnit::MBPS, $displayUnit);
+        return new self($value, $displayUnit, BitRateUnit::MBPS);
     }
 
     public static function gbps(int|float $value, BitRateUnit $displayUnit = BitRateUnit::GBPS): self
     {
-        return self::from($value, BitRateUnit::GBPS, $displayUnit);
+        return new self($value, $displayUnit, BitRateUnit::GBPS);
     }
 
     public static function tbps(int|float $value, BitRateUnit $displayUnit = BitRateUnit::TBPS): self
     {
-        return self::from($value, BitRateUnit::TBPS, $displayUnit);
+        return new self($value, $displayUnit, BitRateUnit::TBPS);
     }
     public static function bytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::BPS_BYTE): self
     {
-        return self::from($value, BitRateUnit::BPS_BYTE, $displayUnit);
+        return new self($value, $displayUnit, BitRateUnit::BPS_BYTE);
     }
 
     public static function kilobytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::KBPS_BYTE): self
     {
-        return self::from($value, BitRateUnit::KBPS_BYTE, $displayUnit);
+        return new self($value, $displayUnit, BitRateUnit::KBPS_BYTE);
     }
 
     public static function megabytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::MBPS_BYTE): self
     {
-        return self::from($value, BitRateUnit::MBPS_BYTE, $displayUnit);
+        return new self($value, $displayUnit, BitRateUnit::MBPS_BYTE);
     }
 
     public static function gigabytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::GBPS_BYTE): self
     {
-        return self::from($value, BitRateUnit::GBPS_BYTE, $displayUnit);
+        return new self($value, $displayUnit, BitRateUnit::GBPS_BYTE);
     }
 
     public static function terabytesPerSecond(int|float $value, BitRateUnit $displayUnit = BitRateUnit::TBPS_BYTE): self
     {
-        return self::from($value, BitRateUnit::TBPS_BYTE, $displayUnit);
+        return new self($value, $displayUnit, BitRateUnit::TBPS_BYTE);
     }
 
 
@@ -113,23 +133,9 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     public static function from(int|float $value, BitRateUnit $unit, ?BitRateUnit $displayUnit = null): self
     {
-        if (!is_finite($value) || $value < 0) {
-            throw new \InvalidArgumentException(
-                'BitRate value must be >= 0, ' . self::describeNumber($value) . ' given.'
-            );
-        }
-        if ($value === 0 || $unit === BitRateUnit::BPS) {
-            return new self($value, $displayUnit ?? $unit);
-        }
-        try {
-            // All rate factors are exactly representable. Retain the float
-            // representation of a float input, including signed zero.
-            $bps = NativeMath::multiply($value, $unit->bitsFactor(), is_int($value) ? NativeResultMode::PreferInteger : null);
-        } catch (NumberOverflowException $error) {
-            throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
-        }
-        return new self($bps, $displayUnit ?? $unit);
+        return new self($value, $displayUnit ?? $unit, $unit);
     }
+
 
     /**
      * Creates a BitRate from a numeric value and a unit label string.
@@ -252,11 +258,10 @@ final class BitRate implements \Stringable, \JsonSerializable
         if ($this->value === 0) {
             return 0;
         }
-        $value = NativeMath::divide(
-            $this->value,
-            $unit->bitsFactor(),
-            is_int($this->value) ? NativeResultMode::PreferInteger : null,
-        );
+        $factor = $unit->bitsFactor();
+        $value = is_float($this->value)
+            ? FloatMath::divide($this->value, $factor)
+            : NativeMath::divide($this->value, $factor, NativeResultMode::PreferInteger);
         return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::PreferInteger) : $value;
     }
 
@@ -693,7 +698,9 @@ final class BitRate implements \Stringable, \JsonSerializable
         try {
             // Every rate unit factor is an exact integer below 2^53,
             // including the float representation on 32-bit PHP.
-            $result = NumberParser::scaleDecimal($matches[1], sprintf('%.0F', $unit->bitsFactor()), allowUnderflow: true);
+            $factor = $unit->bitsFactor();
+            $decimalFactor = is_int($factor) ? (string) $factor : sprintf('%.0F', $factor);
+            $result = NumberParser::scaleDecimal($matches[1], $decimalFactor, allowUnderflow: true);
         } catch (NumberOverflowException $error) {
             throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
         }

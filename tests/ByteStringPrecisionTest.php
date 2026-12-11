@@ -119,3 +119,16 @@ it('preserves integer and floating zero across every quantity unit', function ()
             ->and(bin2hex(pack('E', BitRate::bps(-0.0)->getRateValue($unit))))->toBe('8000000000000000');
     }
 });
+
+it('preserves rate factory domain validation and explicit display units', function (): void {
+    foreach (BitRateUnit::cases() as $unit) {
+        expect(fn () => BitRate::from(-1, $unit))->toThrow(\InvalidArgumentException::class)
+            ->and(fn () => BitRate::from(-5e-324, $unit))->toThrow(\InvalidArgumentException::class)
+            ->and(fn () => BitRate::from(INF, $unit))->toThrow(\InvalidArgumentException::class)
+            ->and(fn () => BitRate::from(NAN, $unit))->toThrow(\InvalidArgumentException::class);
+    }
+    expect(BitRate::mbps(2, BitRateUnit::BPS_BYTE)->value)->toBe(2000000)
+        ->and(BitRate::mbps(2, BitRateUnit::BPS_BYTE)->displayUnit)->toBe(BitRateUnit::BPS_BYTE)
+        ->and(BitRate::megabytesPerSecond(0.5)->value)->toBe(4000000.0)
+        ->and(fn () => BitRate::mbps(PHP_FLOAT_MAX))->toThrow(\InvalidArgumentException::class);
+});

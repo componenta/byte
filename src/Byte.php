@@ -6,6 +6,7 @@ namespace Componenta\Stdlib;
 
 use Componenta\Number\Exception\NumberOverflowException;
 use Componenta\Number\Exception\NumberExceptionInterface;
+use Componenta\Number\FloatMath;
 use Componenta\Number\NativeMath;
 use Componenta\Number\NativeResultMode;
 use Componenta\Number\NumberParser;
@@ -659,6 +660,13 @@ final class Byte implements \Stringable
                 return NativeMath::scaleByPowerOfTen($value, $divide ? -24 : 24, $mode);
             }
             $factor = $unit->multiplier();
+            if (is_float($value)) {
+                // Both operands have exact binary64 representations here.
+                // No mixed-integer precision probe is needed.
+                return $divide
+                    ? FloatMath::divide($value, $factor)
+                    : FloatMath::multiply($value, $factor);
+            }
             return $divide
                 ? NativeMath::divide($value, $factor, $mode)
                 : NativeMath::multiply($value, $factor, $mode);
