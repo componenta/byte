@@ -47,3 +47,17 @@ The initial common dispatcher slowed successful checked integer operations and i
 The second paired comparison of `1b57a300a29f8cd066ba1b30e38740738290384c` still identified a regression in the direct checked integer API. Local PHP 8.4.24 measurements of minimal equivalent hot-path functions isolated a substantial cost of the enum-case default expression (without CLI OPcache: old 66.8 ns, enum default + probe 125.5 ns, explicit enum + probe 76.9 ns, nullable default + probe 69.0 ns). This is a microbenchmark of isolated functions, not a package throughput claim.
 
 Number `60cddca2f3628c7c69b82daab1849844a23dc000` uses null as the native default for the result-mode parameter. Null and explicit Checked have identical semantics; only PreferInteger permits promotion. The same operations, typed integer probe, shared exact overflow handling, and Number/Byte contracts remain. The Number contract suite additionally verifies both strict forms. Byte's CI and paired benchmark pin this exact revision. The benchmark includes checked add/subtract/multiply and explicit-mode NativeMath dispatch and executes with both CLI OPcache disabled and enabled (JIT disabled); actual worker status is verified. Existing benchmark cases and independent expected results are retained.
+
+### Measured effect of the nullable strict default
+
+[Paired benchmark](https://github.com/componenta/byte/actions/runs/48785147068) passed on both PHP versions, with CLI OPcache disabled and enabled. Median ns/op (before / after):
+
+| Scenario | PHP 8.4 off | PHP 8.4 on | PHP 8.5 off | PHP 8.5 on |
+|---|---:|---:|---:|---:|
+| IntegerMath add | 77.3 / 82.2 | 73.4 / 80.5 | 70.8 / 73.4 | 70.5 / 74.8 |
+| Number add | 420.5 / 314.4 | 366.5 / 310.6 | 365.1 / 280.2 | 319.9 / 271.0 |
+| Native mixed fractional add | 1122.8 / 562.9 | 1039.8 / 507.8 | 1002.2 / 518.9 | 900.9 / 464.0 |
+| Integer parser rejects fraction | 474.3 / 125.6 | 465.1 / 117.6 | 383.6 / 129.7 | 364.8 / 117.6 |
+| BitRate transfer overflow | 6275.4 / 5313.0 | 6037.1 / 4969.4 | 5490.5 / 4872.4 | 5204.9 / 4571.6 |
+
+Byte CI passed with 119 tests / 434 assertions; Number contract tests on PHP 8.4 and 8.5 passed (8.5: 771 tests / 92,421 assertions), including PHPStan MAX. The direct arithmetic API still showed a small residual overhead, not the previous doubling. A local isolated signed-bound experiment on PHP 8.4.24 measured a direct range guard as faster than the nullable native-type probe for addition and subtraction, but division-based multiplication guards were slower. Number `dff9699c64f72b9673733b305798cbb049bdc186` therefore uses signed-bound checks for add/subtract and retains the native product probe. The local experiment checked 225 signed boundary pairs per operation against native PHP integer/overflow behavior. The exact candidate is verified by the unchanged paired benchmark and integration workflow before acceptance. No claim of complete mutation or release readiness.
