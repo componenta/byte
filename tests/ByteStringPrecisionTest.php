@@ -106,3 +106,17 @@ it('rounds unit quotients from the original native integer', function (): void {
     expect($size->getValue('kB'))->toBe(9007199254740.994)
         ->and($rate->getRateValue(BitRateUnit::KBPS_BYTE))->toBe(1125899906842.6243);
 })->skip(PHP_INT_SIZE !== 8, 'Requires native 64-bit integers.');
+
+it('rounds each quantity progression from its exact represented start and step', function (): void {
+    // Independent Python Fraction(start) + i * Fraction(step), rounded once.
+    $sizes = Byte::range(-0.3, 0.3, 0.1);
+    expect(array_map(static fn (Byte $size): string => bin2hex(pack('E', $size->value)), $sizes))->toBe([
+        'bfd3333333333333', 'bfc9999999999999', 'bfb9999999999998',
+        '3c80000000000000', '3fb999999999999c', '3fc999999999999b',
+    ]);
+    $rates = BitRate::range(1.0, 2.0, 0.1, BitRateUnit::KBPS_BYTE);
+    expect($rates[7]->value)->toBe(1.7)
+        ->and($rates[9]->value)->toBe(1.9000000000000001)
+        ->and(count($rates))->toBe(11)
+        ->and($rates[9]->displayUnit)->toBe(BitRateUnit::KBPS_BYTE);
+});
