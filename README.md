@@ -17,7 +17,7 @@ composer require componenta/byte
 
 ## Related Packages
 
-Uses `componenta/number` for exact native comparison, numeric extrema, and exact whole-byte conversion after unit scaling. Byte owns information-size and transfer-rate semantics, not general numeric ordering. The unification branch verifies the exact unpublished Number candidate in CI; see [integration notes](docs/number-unification.md).
+Uses `componenta/number` for exact native comparison, scalar arithmetic, rounding, numeric aggregates, exact transfer ratios, and exact whole-byte conversion after unit scaling. Byte owns information-size and transfer-rate semantics, not general numeric ordering. The unification branch verifies the exact unpublished Number candidate in CI; see [integration notes](docs/number-unification.md).
 
 | Package | Why it may be used nearby |
 |---|---|
@@ -93,3 +93,5 @@ BitRate::kilobytesPerSecond(512);
 Comparison is exact within PHP's numeric representation; BitRate::approximatelyEquals() is explicitly opt-in. Nonfinite numeric input is rejected. Values beyond exact integer representation use floating-point approximation. Byte::compare() accepts one operand; collection predicates are separate. Transfer times and amounts require nonnegative sizes, rates and durations. The unused language argument was removed.
 
 `Byte::parseWholeBytes(int|string $size): int` converts exact nonnegative byte counts, including fractional SI/IEC units that yield whole bytes. It rejects fractional byte results, overflow, negative counts and malformed units without floating-point rounding. Literals are limited to 512 bytes.
+
+Scalar and aggregate arithmetic uses Number's explicit promoting result mode: preserve exact native integral results where applicable, allow a finite float when integer range is exceeded, and round fractional results from the represented operands. Integer overflow in intermediate transfer products is not a reason to reject a finite final ratio. Shared Number arithmetic errors propagate, except where the quantity API translates a finite-result failure to its domain exception. Existing signed-size and nonnegative-rate validation remains in Byte/BitRate.

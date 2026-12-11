@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 
 /** @internal Shared bounded range generation for finite quantities. */
@@ -22,9 +23,9 @@ final class NumericRange
         // Preserve the floating-point path when all operands are floats or
         // when any operand is not representable as a PHP integer.
         if (is_int($start) || is_int($end) || is_int($step)) {
-            $integerStart = NumericArithmetic::asIntegerIfExact($start);
-            $integerEnd = NumericArithmetic::asIntegerIfExact($end);
-            $integerStep = NumericArithmetic::asIntegerIfExact($step);
+            $integerStart = NumberParser::tryParseInt($start) ?? $start;
+            $integerEnd = NumberParser::tryParseInt($end) ?? $end;
+            $integerStep = NumberParser::tryParseInt($step) ?? $step;
             if (is_int($integerStart) && is_int($integerEnd) && is_int($integerStep)) {
                 $start = $integerStart;
                 $end = $integerEnd;

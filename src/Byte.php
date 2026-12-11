@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use Componenta\Number\Exception\NumberOverflowException;
+use Componenta\Number\NativeMath;
+use Componenta\Number\NativeResultMode;
 use Componenta\Number\NumericAggregate;
 use Componenta\Number\NumericComparator;
 
@@ -184,7 +187,7 @@ final class Byte implements \Stringable
         $converted = $this->value / $resolved->multiplier();
 
         if ($precision !== null) {
-            $converted = NumericArithmetic::roundToPrecision($converted, $precision);
+            $converted = NativeMath::round($converted, $precision, mode: NativeResultMode::Promoting);
         }
 
         return $converted . $delim . $label;
@@ -239,7 +242,7 @@ final class Byte implements \Stringable
     {
         $value = $this->value / self::resolveUnit($unit)->multiplier();
 
-        return $precision !== null ? NumericArithmetic::roundToPrecision($value, $precision) : $value;
+        return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::Promoting) : $value;
     }
 
     /** Converts bytes to bits. */
@@ -254,7 +257,7 @@ final class Byte implements \Stringable
     public static function humanize(int|float $bytes, int $precision = 2, string $delim = ' '): string
     {
         $unit = ByteUnit::bestFit(abs($bytes));
-        $value = NumericArithmetic::roundToPrecision($bytes / $unit->multiplier(), $precision);
+        $value = NativeMath::round($bytes / $unit->multiplier(), $precision, mode: NativeResultMode::Promoting);
 
         return $value . $delim . $unit->label();
     }
@@ -350,7 +353,7 @@ final class Byte implements \Stringable
 
     public function increment(Byte|int|float|string $value): self
     {
-        return new self(NumericArithmetic::add($this->value, self::parse($value)));
+        return new self(NativeMath::add($this->value, self::parse($value), NativeResultMode::Promoting));
     }
 
     /**
@@ -366,7 +369,7 @@ final class Byte implements \Stringable
             );
         }
 
-        return new self(NumericArithmetic::subtract($this->value, $parsed));
+        return new self(NativeMath::subtract($this->value, $parsed, NativeResultMode::Promoting));
     }
 
     /**
@@ -374,13 +377,13 @@ final class Byte implements \Stringable
      */
     public function divide(int|float $value): self
     {
-        return new self(NumericArithmetic::divide($this->value, self::nonZero($value)));
+        return new self(NativeMath::divide($this->value, self::nonZero($value), NativeResultMode::Promoting));
     }
 
     /** Dividing two sizes produces a dimensionless ratio. */
     public function ratio(Byte|int|float|string $value): int|float
     {
-        return self::finite(NumericArithmetic::divide($this->value, self::nonZero(self::parse($value))));
+        return self::finite(NativeMath::divide($this->value, self::nonZero(self::parse($value)), NativeResultMode::Promoting));
     }
 
     private static function nonZero(int|float $value): int|float
@@ -394,12 +397,12 @@ final class Byte implements \Stringable
 
     public function multiply(int|float $value): self
     {
-        return new self(NumericArithmetic::multiply($this->value, $value));
+        return new self(NativeMath::multiply($this->value, $value, NativeResultMode::Promoting));
     }
 
     /**
      * Returns the remainder of dividing the current value by the operand.
-     * Uses fmod() to correctly handle float values.
+     * Uses the shared truncated-quotient remainder (not Euclidean modulo).
      *
      * @throws \DivisionByZeroError If the divisor is zero.
      */
@@ -411,7 +414,7 @@ final class Byte implements \Stringable
             throw new \DivisionByZeroError('Cannot take modulo with zero.');
         }
 
-        return new self(NumericArithmetic::modulo($this->value, $parsed));
+        return new self(NativeMath::remainder($this->value, $parsed, NativeResultMode::Promoting));
     }
 
     public function abs(): self
@@ -465,7 +468,12 @@ final class Byte implements \Stringable
      */
     public static function sum(array $bytes): self
     {
-        return new self(NumericArithmetic::sum($bytes, self::parse(...)));
+        $values = array_map(static fn (mixed $byte): int|float => self::parse($byte), $bytes);
+        try {
+            return new self(NumericAggregate::sum($values, NativeResultMode::Promoting));
+        } catch (NumberOverflowException $error) {
+            throw new \InvalidArgumentException('Byte size must be finite.', previous: $error);
+        }
     }
 
     /**
@@ -479,7 +487,7 @@ final class Byte implements \Stringable
             throw new \InvalidArgumentException('Cannot compute average of an empty array.');
         }
 
-        return new self(NumericArithmetic::average(array_map(static fn(mixed $byte): int|float => self::parse($byte), $bytes)));
+        return new self(NumericAggregate::average(array_map(static fn (mixed $byte): int|float => self::parse($byte), $bytes), NativeResultMode::Promoting));
     }
 
     /**
@@ -551,9 +559,11 @@ final class Byte implements \Stringable
             throw new \InvalidArgumentException('Bit rate must be greater than zero.');
         }
 
-        return self::finite($this->value > PHP_FLOAT_MAX / 8
-            ? ($this->value / $bitsPerSecond) * 8
-            : $this->toBits() / $bitsPerSecond);
+        try {
+            return (float) NativeMath::multiplyDivide($this->value, 8, $bitsPerSecond);
+        } catch (NumberOverflowException $error) {
+            throw new \InvalidArgumentException('Transfer time must be finite.', previous: $error);
+        }
     }
 
     /**
