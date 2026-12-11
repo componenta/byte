@@ -42,7 +42,11 @@ final class Byte implements \Stringable
 
     public function __construct(int|float|string $value)
     {
-        $this->value = self::parse($value);
+        // Native inputs need no string or object dispatch. Keep the same
+        // finite-value check and signed-zero normalization as parse().
+        $this->value = is_int($value)
+            ? $value
+            : (is_float($value) ? self::finite($value + 0.0) : self::parse($value));
     }
 
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use Componenta\Number\Exception\InvalidNumberException;
 use Componenta\Number\Exception\NumberOverflowException;
 use Componenta\Number\Exception\NumberExceptionInterface;
 use Componenta\Number\FloatMath;
@@ -50,24 +51,31 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     private function __construct(int|float $value, BitRateUnit $displayUnit, int|float $factor = 1)
     {
-        if (!is_finite($value) || $value < 0) {
+        // All private factory factors are positive exact unit factors.
+        // Raw values need finite validation here; scaled values receive
+        // it from Number. Check the source sign before any multiplication.
+        if ($value < 0 || ($factor === 1 && !is_finite($value))) {
             throw new \InvalidArgumentException(
                 'BitRate value must be >= 0, ' . self::describeNumber($value) . ' given.'
             );
         }
 
-        if ($factor !== 1 && $value !== 0) {
-            // Every factor supplied by the private factory paths comes
-            // from BitRateUnit and is positive and exactly representable.
-            // Number owns the numeric operation and overflow handling.
+        if ($factor !== 1) {
             try {
                 if (is_float($value)) {
                     $value = FloatMath::multiply($value, $factor);
                 } elseif (is_int($factor)) {
                     $value = IntegerMath::multiply($value, $factor, NativeResultMode::PreferInteger);
-                } else {
+                } elseif ($value !== 0) {
+                    // Preserve native integer zero even when a unit factor
+                    // exceeds the native integer width.
                     $value = NativeMath::multiply($value, $factor, NativeResultMode::PreferInteger);
                 }
+            } catch (InvalidNumberException $error) {
+                throw new \InvalidArgumentException(
+                    'BitRate value must be >= 0, ' . self::describeNumber($value) . ' given.',
+                    previous: $error,
+                );
             } catch (NumberOverflowException $error) {
                 throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
             }
