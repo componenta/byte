@@ -617,7 +617,9 @@ final class Byte implements \Stringable
                 throw new \InvalidArgumentException('Expected a number followed by a byte unit.');
             }
             $number = $matches[1];
-            $factor = self::resolveUnit($matches[2])->decimalMultiplier();
+            // The captured label contains only ASCII letters. Canonical labels
+            // can use the enum directly; aliases and errors share resolveUnit().
+            $factor = (ByteUnit::tryFrom($matches[2]) ?? self::resolveUnit($matches[2]))->decimalMultiplier();
         }
 
         try {

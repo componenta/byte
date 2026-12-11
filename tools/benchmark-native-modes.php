@@ -79,6 +79,8 @@ if (($argv[1] ?? '') === '--worker') {
         // numerical and representation contracts have the same exact answer.
         'byte-factory-si-integer' => [static fn (int $i): int|float => Byte::mb($i + 1)->value, static fn (int $i): int => 1000000 + $i * 1000000, 30000],
         'byte-factory-iec-float' => [static fn (int $i): int|float => Byte::kib($i + 0.125)->value, static fn (int $i): float => 128.0 + 1024.0 * $i, 30000],
+        'byte-parse-si-canonical-literal' => [static fn (int $i): int|float => Byte::parse(($i + 1) . '.125 kB'), static fn (int $i): float => 1125.0 + 1000.0 * $i, 10000],
+        'byte-parse-si-alias-literal' => [static fn (int $i): int|float => Byte::parse(($i + 1) . '.125 KB'), static fn (int $i): float => 1125.0 + 1000.0 * $i, 10000],
         'byte-parse-iec-literal' => [static fn (int $i): int|float => Byte::parse(($i + 1) . '.125 KiB'), static fn (int $i): float => 1152.0 + 1024.0 * $i, 10000],
         'byte-parse-whole-iec' => [static fn (int $i): int => Byte::parseWholeBytes(($i + 1) . '.125 KiB'), static fn (int $i): int => 1152 + 1024 * $i, 10000],
         'byte-unit-integral-quotient' => [static fn (int $i): int|float => Byte::b(($i + 1) * 1000)->getValue('kB'), static fn (int $i): int => $i + 1, 30000],
