@@ -7,7 +7,6 @@ namespace Componenta\Stdlib\Tests;
 use Componenta\Stdlib\BitRate;
 use Componenta\Stdlib\BitRateUnit;
 use Componenta\Stdlib\Byte;
-use Componenta\Stdlib\NumericRange;
 
 it('rounds decimal SI size literals once and keeps floating-point values', function (string $literal, float $bytes): void {
     expect(Byte::fromHumanReadable($literal)->value)->toBe($bytes)
@@ -53,33 +52,6 @@ it('reports an invalid NaN display rate without PHP diagnostics', function (): v
         restore_error_handler();
     }
 });
-
-it('admits a native integer range whose exact length equals a small limit', function (): void {
-    $step = intdiv(PHP_INT_MAX, 4) + 1;
-
-    expect(iterator_to_array(NumericRange::values(0, PHP_INT_MAX, $step, 4), false))
-        ->toBe([0, $step, 2 * $step, 3 * $step]);
-});
-
-it('counts signed endpoint ranges without overflowing the native width', function (): void {
-    $values = NumericRange::values(PHP_INT_MIN, PHP_INT_MAX - 1, PHP_INT_MAX, 3);
-    expect(iterator_to_array($values, false))->toBe([PHP_INT_MIN, -1, PHP_INT_MAX - 1]);
-
-    $step = intdiv(PHP_INT_MAX, 2) + 2;
-    $overLimit = NumericRange::values(PHP_INT_MIN + 2, PHP_INT_MAX - 1, $step, 3);
-    expect(fn () => $overLimit->current())
-        ->toThrow(\InvalidArgumentException::class, 'Range exceeds the maximum number of elements.');
-});
-
-it('preflights the inclusive integer boundary without collecting the range', function (): void {
-    $limit = 1_000_000;
-    $step = 1 << 40;
-    $end = $step * $limit - 1;
-
-    expect(NumericRange::values(0, $end, $step, $limit)->current())->toBe(0)
-        ->and(fn () => NumericRange::values(0, $end + 1, $step, $limit)->current())
-        ->toThrow(\InvalidArgumentException::class, 'Range exceeds the maximum number of elements.');
-})->skip(PHP_INT_SIZE !== 8, 'Requires native 64-bit integers.');
 
 it('scales decimal transfer-rate literals before rounding to binary64', function (string $literal, float $bits): void {
     // 1.001 * 1000 = 1001 and 1.001 * 8000 = 8008 exactly in decimal.

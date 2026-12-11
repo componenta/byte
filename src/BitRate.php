@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Componenta\Stdlib;
 
 use Componenta\Number\Exception\NumberOverflowException;
+use Componenta\Number\Exception\NumberExceptionInterface;
 use Componenta\Number\NativeMath;
 use Componenta\Number\NativeResultMode;
 use Componenta\Number\NumericAggregate;
 use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
+use Componenta\Number\NumericSequence;
 
 /**
  * Represents a data-transfer rate.
@@ -617,10 +619,8 @@ final class BitRate implements \Stringable, \JsonSerializable
     /**
      * Creates an array of BitRate instances within a specified range.
      *
-     * Uses counter-based iteration ($startValue + $i * $stepValue) instead of
-     * floating-point accumulation to avoid precision drift. Accumulating a step
-     * repeatedly compounds rounding error; multiplying a counter keeps each
-     * value as close to the mathematical result as IEEE 754 allows.
+     * Each term is rounded once from the exact represented progression.
+     * The shared Number sequence preflights and enforces the allocation cap.
      *
      * @return self[]
      * @throws \InvalidArgumentException If end < start, step <= 0, or
@@ -637,8 +637,12 @@ final class BitRate implements \Stringable, \JsonSerializable
         $stepValue  = self::operandValue($step);
 
         $result = [];
-        foreach (NumericRange::values($startValue, $endValue, $stepValue, self::MAX_RANGE_ITERATIONS) as $value) {
-            $result[] = new self($value, $displayUnit);
+        try {
+            foreach (NumericSequence::boundedAscending($startValue, $endValue, $stepValue, self::MAX_RANGE_ITERATIONS) as $value) {
+                $result[] = new self($value, $displayUnit);
+            }
+        } catch (NumberExceptionInterface $error) {
+            throw new \InvalidArgumentException($error->getMessage(), previous: $error);
         }
         return $result;
     }

@@ -99,3 +99,5 @@ Scalar and aggregate arithmetic uses Number's explicit `NativeResultMode::Prefer
 The shared Number result mode retains integer precision where possible without catching overflow exceptions to choose the representation.
 
 Byte and BitRate parse decimal and scientific size/rate literals through Number's exact decimal scaling, before rounding to the native representation. Whole-byte parsing uses the same scale without any floating conversion. Numeric unit quotients use the shared native arithmetic. The public `ByteUnit::decimalMultiplier()` exposes the exact factor even when the ordinary multiplier cannot represent it exactly in binary64.
+
+Byte and BitRate ranges delegate to Number's bounded native sequence. The limit of 1,000,000 materialized values is retained; the shared sequence checks the limit before yielding and rounds each floating term from the exact represented progression. The separate local numeric range algorithm has been removed.

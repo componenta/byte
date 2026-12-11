@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Componenta\Stdlib;
 
 use Componenta\Number\Exception\NumberOverflowException;
+use Componenta\Number\Exception\NumberExceptionInterface;
 use Componenta\Number\NativeMath;
 use Componenta\Number\NativeResultMode;
 use Componenta\Number\NumberParser;
 use Componenta\Number\NumericAggregate;
 use Componenta\Number\NumericComparator;
+use Componenta\Number\NumericSequence;
 
 /**
  * Class Byte
@@ -536,8 +538,12 @@ final class Byte implements \Stringable
         $stepValue  = self::parse($step);
 
         $result = [];
-        foreach (NumericRange::values($startValue, $endValue, $stepValue, self::MAX_RANGE_ITERATIONS) as $value) {
-            $result[] = new self($value);
+        try {
+            foreach (NumericSequence::boundedAscending($startValue, $endValue, $stepValue, self::MAX_RANGE_ITERATIONS) as $value) {
+                $result[] = new self($value);
+            }
+        } catch (NumberExceptionInterface $error) {
+            throw new \InvalidArgumentException($error->getMessage(), previous: $error);
         }
         return $result;
     }
