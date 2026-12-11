@@ -57,42 +57,42 @@ final class Byte implements \Stringable
 
     public static function kb(int|float $value): self
     {
-        return self::from($value, ByteUnit::KB);
+        return new self(self::convertUnit($value, ByteUnit::KB, false));
     }
 
     public static function mb(int|float $value): self
     {
-        return self::from($value, ByteUnit::MB);
+        return new self(self::convertUnit($value, ByteUnit::MB, false));
     }
 
     public static function gb(int|float $value): self
     {
-        return self::from($value, ByteUnit::GB);
+        return new self(self::convertUnit($value, ByteUnit::GB, false));
     }
 
     public static function tb(int|float $value): self
     {
-        return self::from($value, ByteUnit::TB);
+        return new self(self::convertUnit($value, ByteUnit::TB, false));
     }
 
     public static function pb(int|float $value): self
     {
-        return self::from($value, ByteUnit::PB);
+        return new self(self::convertUnit($value, ByteUnit::PB, false));
     }
 
     public static function eb(int|float $value): self
     {
-        return self::from($value, ByteUnit::EB);
+        return new self(self::convertUnit($value, ByteUnit::EB, false));
     }
 
     public static function zb(int|float $value): self
     {
-        return self::from($value, ByteUnit::ZB);
+        return new self(self::convertUnit($value, ByteUnit::ZB, false));
     }
 
     public static function yb(int|float $value): self
     {
-        return self::from($value, ByteUnit::YB);
+        return new self(self::convertUnit($value, ByteUnit::YB, false));
     }
 
     /**
@@ -110,42 +110,42 @@ final class Byte implements \Stringable
      */
     public static function kib(int|float $value): self
     {
-        return self::from($value, ByteUnit::KIB);
+        return new self(self::convertUnit($value, ByteUnit::KIB, false));
     }
 
     public static function mib(int|float $value): self
     {
-        return self::from($value, ByteUnit::MIB);
+        return new self(self::convertUnit($value, ByteUnit::MIB, false));
     }
 
     public static function gib(int|float $value): self
     {
-        return self::from($value, ByteUnit::GIB);
+        return new self(self::convertUnit($value, ByteUnit::GIB, false));
     }
 
     public static function tib(int|float $value): self
     {
-        return self::from($value, ByteUnit::TIB);
+        return new self(self::convertUnit($value, ByteUnit::TIB, false));
     }
 
     public static function pib(int|float $value): self
     {
-        return self::from($value, ByteUnit::PIB);
+        return new self(self::convertUnit($value, ByteUnit::PIB, false));
     }
 
     public static function eib(int|float $value): self
     {
-        return self::from($value, ByteUnit::EIB);
+        return new self(self::convertUnit($value, ByteUnit::EIB, false));
     }
 
     public static function zib(int|float $value): self
     {
-        return self::from($value, ByteUnit::ZIB);
+        return new self(self::convertUnit($value, ByteUnit::ZIB, false));
     }
 
     public static function yib(int|float $value): self
     {
-        return self::from($value, ByteUnit::YIB);
+        return new self(self::convertUnit($value, ByteUnit::YIB, false));
     }
 
     public static function fromBits(int|float $bits): self
