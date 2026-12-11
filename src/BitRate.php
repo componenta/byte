@@ -124,7 +124,7 @@ final class BitRate implements \Stringable, \JsonSerializable
         try {
             // All rate factors are exactly representable. Retain the float
             // representation of a float input, including signed zero.
-            $bps = NativeMath::multiply($value, $unit->bitsFactor(), is_int($value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked);
+            $bps = NativeMath::multiply($value, $unit->bitsFactor(), is_int($value) ? NativeResultMode::PreferInteger : null);
         } catch (NumberOverflowException $error) {
             throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
         }
@@ -255,7 +255,7 @@ final class BitRate implements \Stringable, \JsonSerializable
         $value = NativeMath::divide(
             $this->value,
             $unit->bitsFactor(),
-            is_int($this->value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked,
+            is_int($this->value) ? NativeResultMode::PreferInteger : null,
         );
         return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::PreferInteger) : $value;
     }

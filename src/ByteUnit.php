@@ -51,7 +51,25 @@ enum ByteUnit: string implements ByteUnitInterface
 
     public function multiplier(): int|float
     {
-        return ($this->isBinary() ? 1024 : 1000) ** $this->exponent();
+        return match ($this) {
+            self::B => 1,
+            self::KB => 1_000,
+            self::MB => 1_000_000,
+            self::GB => 1_000_000_000,
+            self::TB => 1_000_000_000_000,
+            self::PB => 1_000_000_000_000_000,
+            self::EB => 1_000_000_000_000_000_000,
+            self::ZB => 1e21,
+            self::YB => 1e24,
+            self::KIB => 1_024,
+            self::MIB => 1_048_576,
+            self::GIB => 1_073_741_824,
+            self::TIB => 1_099_511_627_776,
+            self::PIB => 1_125_899_906_842_624,
+            self::EIB => 1_152_921_504_606_846_976,
+            self::ZIB => 1_180_591_620_717_411_303_424.0,
+            self::YIB => 1_208_925_819_614_629_174_706_176.0,
+        };
     }
 
     /** Exact positive decimal integer factor, including YB and YiB. */

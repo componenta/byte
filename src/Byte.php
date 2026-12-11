@@ -607,8 +607,11 @@ final class Byte implements \Stringable
             return $value->value;
         }
 
-        if (!is_string($value)) {
-            return self::finite($value + 0);
+        if (is_int($value)) {
+            return $value;
+        }
+        if (is_float($value)) {
+            return self::finite($value + 0.0);
         }
 
         if (is_numeric($value)) {
@@ -647,12 +650,14 @@ final class Byte implements \Stringable
         if ($unit === ByteUnit::B || $value === 0) {
             return self::finite($value);
         }
-        $mode = is_int($value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked;
+        $mode = is_int($value) ? NativeResultMode::PreferInteger : null;
         try {
-            if (!$unit->isBinary()) {
-                return NativeMath::scaleByPowerOfTen($value, ($divide ? -3 : 3) * $unit->exponent(), $mode);
+            // YB is the only supported byte factor not exactly representable
+            // as either a native integer or binary64. Keep its exact decimal
+            // power path; other units use the same ordinary numeric kernel.
+            if ($unit === ByteUnit::YB) {
+                return NativeMath::scaleByPowerOfTen($value, $divide ? -24 : 24, $mode);
             }
-            // IEC factors are powers of two, exactly represented at every unit.
             $factor = $unit->multiplier();
             return $divide
                 ? NativeMath::divide($value, $factor, $mode)
