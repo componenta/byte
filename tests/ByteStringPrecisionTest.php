@@ -92,3 +92,11 @@ it('rounds each quantity progression from its exact represented start and step',
         ->and(count($rates))->toBe(11)
         ->and($rates[9]->displayUnit)->toBe(BitRateUnit::KBPS_BYTE);
 });
+
+it('uses the exact SI yottabyte factor for native numeric conversions', function (): void {
+    // Independent rational references: 9 * 10^24 and 1 / 10^24.
+    expect(bin2hex(pack('E', Byte::yb(9)->value)))->toBe('451dc74be914d16b')
+        ->and(bin2hex(pack('E', Byte::yb(9.0)->value)))->toBe('451dc74be914d16b')
+        ->and(bin2hex(pack('E', Byte::b(1)->getValue('YB'))))->toBe('3af357c299a88ea7')
+        ->and(bin2hex(pack('E', Byte::b(1.0)->getValue('YB'))))->toBe('3af357c299a88ea7');
+});
