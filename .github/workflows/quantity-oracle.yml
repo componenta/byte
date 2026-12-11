@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: componenta/number
-          ref: f755511b56f0fe4543e8f7a76fd88e328feffaf1
+          ref: dd4d4d7842329638f9c18e61707c84e737751858
           path: .oracle-number
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
@@ -36,7 +36,7 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
       - name: Verify the exact candidate
-        run: test "$(git -C .oracle-number rev-parse HEAD)" = "f755511b56f0fe4543e8f7a76fd88e328feffaf1"
+        run: test "$(git -C .oracle-number rev-parse HEAD)" = "dd4d4d7842329638f9c18e61707c84e737751858"
       - name: Run independent rational oracle on native 64-bit PHP
         if: matrix.width == 64
         run: python3 tools/verify-unit-conversion.py .oracle-number --width 64
