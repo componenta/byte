@@ -17,7 +17,7 @@ composer require componenta/byte
 
 ## Related Packages
 
-This package is standalone.
+Uses `componenta/number` for exact native comparison, numeric extrema, and exact whole-byte conversion after unit scaling. Byte owns information-size and transfer-rate semantics, not general numeric ordering. The unification branch verifies the exact unpublished Number candidate in CI; see [integration notes](docs/number-unification.md).
 
 | Package | Why it may be used nearby |
 |---|---|

@@ -1,0 +1,16 @@
+# Byte / Number consolidation
+
+Baseline Byte: `66267144eda55a1eed7bfd1b45aab9ce02467308`. Candidate Number: `0737e69f91026f68e63ff30adea0584c60e0432d` (the current Filter/Number unification revision). Work on the separate unification branch; no release or main merge.
+
+## Ownership
+
+- Number: finite native ordering, extrema, exact decimal parsing and eventually scalar arithmetic, aggregation and numeric sequences.
+- Byte: information units, signed size and nonnegative transfer-rate invariants, unit labels, exact decimal/IEC scaling and transfer formulas.
+
+Delete the redundant local NumericComparison class, not an alias. Both quantities and the still-local range adapter use Number's exact native comparator, not decimal-text ordering. Extrema use the existing aggregate contract (first equal operand retains its type). Whole-byte parsing delegates final integrality and integer range checks to NumberParser after specialized unit scaling. Retain the 512-byte input bound, unit grammar, sign policy and error translation.
+
+## Next slices
+
+The existing Number checked-integer arithmetic cannot directly replace Byte's promoting quantity arithmetic. Mixed integral inputs, large finite means, cancellation, exact integral quotient and bounded materialization need explicit shared contracts without duplicated arithmetic kernels. NumericSequence's homogeneous factories do not cover every mixed quantity progression; do not cast large integer endpoints to floats just to reuse them. Consolidate these in Number in a separate candidate branch, preserving existing Number/Filter semantics.
+
+CI uses the exact candidate source and stable dependency resolution with root-only local fixture metadata. The committed manifest requires ^1.2; the fixture version is provisional, not a publication claim. Tests assert public Byte/BitRate behavior, not Number's implementation. All acceptance requires actual CI results.

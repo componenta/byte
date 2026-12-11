@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use Componenta\Number\NumericAggregate;
+use Componenta\Number\NumericComparator;
+
 /**
  * Class Byte
  *
@@ -260,7 +263,7 @@ final class Byte implements \Stringable
     /** Three-way comparison with one operand. */
     public function compare(Byte|int|float|string $operand): int
     {
-        return NumericComparison::compare($this->value, self::parse($operand));
+        return NumericComparator::compareNative($this->value, self::parse($operand));
     }
 
     public function equalTo(Byte|int|float|string|array $operand, string $mode = self::MODE_ALL): bool
@@ -357,7 +360,7 @@ final class Byte implements \Stringable
     {
         $parsed = self::parse($value);
 
-        if (NumericComparison::compare($parsed, $this->value) > 0) {
+        if (NumericComparator::compareNative($parsed, $this->value) > 0) {
             throw new \LogicException(
                 "Cannot decrement: operand ($parsed) exceeds current value ({$this->value})."
             );
@@ -422,7 +425,7 @@ final class Byte implements \Stringable
         $max = $this->value;
 
         foreach (is_array($values) ? $values : [$values] as $v) {
-            $max = NumericComparison::max($max, self::parse($v));
+            $max = NumericAggregate::max([$max, self::parse($v)]);
         }
 
         return new self($max);
@@ -434,7 +437,7 @@ final class Byte implements \Stringable
         $min = $this->value;
 
         foreach (is_array($values) ? $values : [$values] as $v) {
-            $min = NumericComparison::min($min, self::parse($v));
+            $min = NumericAggregate::min([$min, self::parse($v)]);
         }
 
         return new self($min);
@@ -491,8 +494,7 @@ final class Byte implements \Stringable
         }
 
         $values = array_map(static fn(mixed $byte): int|float => self::parse($byte), $bytes);
-        $first = array_shift($values);
-        return new self(array_reduce($values, NumericComparison::max(...), $first));
+        return new self(NumericAggregate::max($values));
     }
 
     /**
@@ -507,8 +509,7 @@ final class Byte implements \Stringable
         }
 
         $values = array_map(static fn(mixed $byte): int|float => self::parse($byte), $bytes);
-        $first = array_shift($values);
-        return new self(array_reduce($values, NumericComparison::min(...), $first));
+        return new self(NumericAggregate::min($values));
     }
 
     /**

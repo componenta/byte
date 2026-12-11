@@ -17,6 +17,37 @@ jobs:
           tools: composer:v2
           coverage: none
       - run: composer validate --strict
+      - name: Checkout the exact Number candidate
+        if: github.ref == 'refs/heads/refactor/unify-byte-number'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: componenta/number
+          ref: 0737e69f91026f68e63ff30adea0584c60e0432d
+          path: .integration-number
+          persist-credentials: false
+      - name: Install unpublished Number only in the disposable CI checkout
+        if: github.ref == 'refs/heads/refactor/unify-byte-number'
+        run: |
+          set -euo pipefail
+          test "$(git -C .integration-number rev-parse HEAD)" = "0737e69f91026f68e63ff30adea0584c60e0432d"
+          composer config --json repositories.unified-number '{"type":"path","url":".integration-number","options":{"symlink":false,"versions":{"componenta/number":"1.2.0"}}}'
       - run: composer update --no-interaction --no-progress --prefer-dist
+      - name: Verify the exact installed Number candidate
+        if: github.ref == 'refs/heads/refactor/unify-byte-number'
+        run: |
+          set -euo pipefail
+          diff -qr .integration-number/src vendor/componenta/number/src
+          php -r '
+              $lock = json_decode(file_get_contents("composer.lock"), true, flags: JSON_THROW_ON_ERROR);
+              $packages = array_column($lock["packages"], null, "name");
+              $number = $packages["componenta/number"] ?? null;
+              if ($number === null || $number["version"] !== "1.2.0" || ($number["dist"]["type"] ?? null) !== "path" || ($number["dist"]["url"] ?? null) !== ".integration-number") {
+                  throw new RuntimeException("Expected exact Number candidate.");
+              }
+              if (($lock["minimum-stability"] ?? null) !== "stable" || !empty($lock["stability-flags"]) || !empty($lock["aliases"])) {
+                  throw new RuntimeException("Unexpected change to stable dependency resolution.");
+              }
+          '
+          composer check-platform-reqs
       - run: vendor/bin/pest
       - run: composer audit --locked

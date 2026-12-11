@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib\Internal;
 
+use Componenta\Number\NumberParser;
+use Componenta\Number\Exception\NumberExceptionInterface;
 use Componenta\Stdlib\ByteUnit;
 use InvalidArgumentException;
 
@@ -62,26 +64,11 @@ final class WholeByteParser
             $scale += 3 * $unit->exponent();
         }
 
-        if ($scale < 0) {
-            $discard = -$scale;
-            if ($discard >= strlen($digits)
-                || strspn($digits, '0', strlen($digits) - $discard, $discard) !== $discard) {
-                throw new InvalidArgumentException('Byte count must be a whole number.');
-            }
-            $digits = substr($digits, 0, -$discard);
-        } elseif ($scale > 0) {
-            if (strlen($digits) + $scale > strlen((string) PHP_INT_MAX)) {
-                throw new InvalidArgumentException('Byte count exceeds the native integer range.');
-            }
-            $digits .= str_repeat('0', $scale);
+        try {
+            return NumberParser::parseInt($digits . 'e' . $scale);
+        } catch (NumberExceptionInterface $error) {
+            throw new InvalidArgumentException('Byte count must be a representable whole integer.', previous: $error);
         }
-
-        $limit = (string) PHP_INT_MAX;
-        if (strlen($digits) > strlen($limit)
-            || (strlen($digits) === strlen($limit) && strcmp($digits, $limit) > 0)) {
-            throw new InvalidArgumentException('Byte count exceeds the native integer range.');
-        }
-        return (int) $digits;
     }
 
     private static function multiply1024(string $digits): string

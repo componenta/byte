@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use Componenta\Number\NumericComparator;
+
 /** @internal Shared bounded range generation for finite quantities. */
 final class NumericRange
 {
@@ -12,7 +14,7 @@ final class NumericRange
     /** @return \Generator<int, int|float> */
     public static function values(int|float $start, int|float $end, int|float $step, int $limit): \Generator
     {
-        if (NumericComparison::compare($start, $end) > 0 || $step <= 0) {
+        if (NumericComparator::compareNative($start, $end) > 0 || $step <= 0) {
             throw new \InvalidArgumentException('Expected an ascending range and a positive step.');
         }
 
@@ -54,7 +56,7 @@ final class NumericRange
             }
 
             yield $current;
-            if (NumericComparison::compare($current, $end) === 0) {
+            if (NumericComparator::compareNative($current, $end) === 0) {
                 return;
             }
 
@@ -69,10 +71,10 @@ final class NumericRange
                 $next = is_finite($offset) ? $start + $offset : ($start / $step + $i + 1) * $step;
             }
 
-            if (!is_finite($next) || NumericComparison::compare($next, $end) > 0) {
+            if (!is_finite($next) || NumericComparator::compareNative($next, $end) > 0) {
                 return;
             }
-            if (NumericComparison::compare($next, $current) <= 0) {
+            if (NumericComparator::compareNative($next, $current) <= 0) {
                 throw new \InvalidArgumentException('Range step is smaller than numeric precision.');
             }
             $current = $next;

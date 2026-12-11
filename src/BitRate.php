@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use Componenta\Number\NumericAggregate;
+use Componenta\Number\NumericComparator;
+
 /**
  * Represents a data-transfer rate.
  *
@@ -243,7 +246,7 @@ final class BitRate implements \Stringable, \JsonSerializable
 
     public function compare(self|int|float|string $operand): int
     {
-        return NumericComparison::compare($this->value, self::operandValue($operand));
+        return NumericComparator::compareNative($this->value, self::operandValue($operand));
     }
 
     public function equalTo(self|int|float|string $operand): bool
@@ -260,7 +263,7 @@ final class BitRate implements \Stringable, \JsonSerializable
 
         $b = self::operandValue($operand);
         if ($epsilon === 0.0) {
-            return NumericComparison::compare($this->value, $b) === 0;
+            return NumericComparator::compareNative($this->value, $b) === 0;
         }
 
         return abs(NumericArithmetic::subtract($this->value, $b)) <= max($epsilon, $epsilon * max(abs($this->value), abs($b)));
@@ -412,7 +415,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     {
         $operand = self::operandValue($value);
 
-        if (NumericComparison::compare($operand, $this->value) > 0) {
+        if (NumericComparator::compareNative($operand, $this->value) > 0) {
             throw new \InvalidArgumentException(
                 "Cannot decrement: operand ($operand bps) exceeds current value ({$this->value} bps)."
             );
@@ -486,7 +489,7 @@ final class BitRate implements \Stringable, \JsonSerializable
         $max = $this->value;
 
         foreach ($values as $v) {
-            $max = NumericComparison::max($max, self::operandValue($v));
+            $max = NumericAggregate::max([$max, self::operandValue($v)]);
         }
 
         return new self($max, $this->displayUnit);
@@ -502,7 +505,7 @@ final class BitRate implements \Stringable, \JsonSerializable
         $min = $this->value;
 
         foreach ($values as $v) {
-            $min = NumericComparison::min($min, self::operandValue($v));
+            $min = NumericAggregate::min([$min, self::operandValue($v)]);
         }
 
         return new self($min, $this->displayUnit);
@@ -613,8 +616,7 @@ final class BitRate implements \Stringable, \JsonSerializable
         }
 
         $values = array_map(static fn(mixed $rate): int|float => self::operandValue($rate), $rates);
-        $first = array_shift($values);
-        return new self(array_reduce($values, NumericComparison::max(...), $first), $displayUnit);
+        return new self(NumericAggregate::max($values), $displayUnit);
     }
 
     /**
@@ -627,8 +629,7 @@ final class BitRate implements \Stringable, \JsonSerializable
         }
 
         $values = array_map(static fn(mixed $rate): int|float => self::operandValue($rate), $rates);
-        $first = array_shift($values);
-        return new self(array_reduce($values, NumericComparison::min(...), $first), $displayUnit);
+        return new self(NumericAggregate::min($values), $displayUnit);
     }
 
     /**
