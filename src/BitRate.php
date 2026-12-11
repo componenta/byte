@@ -189,7 +189,7 @@ final class BitRate implements \Stringable, \JsonSerializable
         $converted = $this->value / $unit->bitsFactor();
 
         if ($precision !== null) {
-            $converted = NativeMath::round($converted, $precision, mode: NativeResultMode::Promoting);
+            $converted = NativeMath::round($converted, $precision, mode: NativeResultMode::PreferInteger);
         }
 
         return $converted . $delim . $unit->value;
@@ -239,7 +239,7 @@ final class BitRate implements \Stringable, \JsonSerializable
     public function getRateValue(BitRateUnit $unit, ?int $precision = null): float|int
     {
         $value = $this->value / $unit->bitsFactor();
-        return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::Promoting) : $value;
+        return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::PreferInteger) : $value;
     }
 
     /** Returns a copy with a different display unit. */
@@ -271,7 +271,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             return NumericComparator::compareNative($this->value, $b) === 0;
         }
 
-        return abs(NativeMath::subtract($this->value, $b, NativeResultMode::Promoting)) <= max($epsilon, $epsilon * max(abs($this->value), abs($b)));
+        return abs(NativeMath::subtract($this->value, $b, NativeResultMode::PreferInteger)) <= max($epsilon, $epsilon * max(abs($this->value), abs($b)));
     }
 
     public function lessThan(self|int|float|string $operand): bool
@@ -410,7 +410,7 @@ final class BitRate implements \Stringable, \JsonSerializable
 
     public function increment(self|int|float|string $value): self
     {
-        return new self(NativeMath::add($this->value, self::operandValue($value), NativeResultMode::Promoting), $this->displayUnit);
+        return new self(NativeMath::add($this->value, self::operandValue($value), NativeResultMode::PreferInteger), $this->displayUnit);
     }
 
     /**
@@ -426,7 +426,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             );
         }
 
-        return new self(NativeMath::subtract($this->value, $operand, NativeResultMode::Promoting), $this->displayUnit);
+        return new self(NativeMath::subtract($this->value, $operand, NativeResultMode::PreferInteger), $this->displayUnit);
     }
 
     /**
@@ -440,7 +440,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             );
         }
 
-        return new self(NativeMath::multiply($this->value, $factor, NativeResultMode::Promoting), $this->displayUnit);
+        return new self(NativeMath::multiply($this->value, $factor, NativeResultMode::PreferInteger), $this->displayUnit);
     }
 
     /**
@@ -465,7 +465,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             );
         }
 
-        return new self(NativeMath::divide($this->value, $divisor, NativeResultMode::Promoting), $this->displayUnit);
+        return new self(NativeMath::divide($this->value, $divisor, NativeResultMode::PreferInteger), $this->displayUnit);
     }
 
     /**
@@ -547,7 +547,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Transfer duration must be finite and nonnegative.');
         }
         try {
-            return Byte::b(NativeMath::multiplyDivide($this->value, $seconds, 8, NativeResultMode::Promoting));
+            return Byte::b(NativeMath::multiplyDivide($this->value, $seconds, 8, NativeResultMode::PreferInteger));
         } catch (NumberOverflowException $error) {
             throw new \InvalidArgumentException('Transfer amount must be finite.', previous: $error);
         }
@@ -572,7 +572,7 @@ final class BitRate implements \Stringable, \JsonSerializable
 
         $values = array_map(static fn (mixed $rate): int|float => self::operandValue($rate), $rates);
         try {
-            return new self(NumericAggregate::sum($values, NativeResultMode::Promoting), $displayUnit);
+            return new self(NumericAggregate::sum($values, NativeResultMode::PreferInteger), $displayUnit);
         } catch (NumberOverflowException $error) {
             throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
         }
@@ -587,7 +587,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Cannot compute average of an empty array.');
         }
 
-        return new self(NumericAggregate::average(array_map(static fn (mixed $rate): int|float => self::operandValue($rate), $rates), NativeResultMode::Promoting), $displayUnit);
+        return new self(NumericAggregate::average(array_map(static fn (mixed $rate): int|float => self::operandValue($rate), $rates), NativeResultMode::PreferInteger), $displayUnit);
     }
 
     /**

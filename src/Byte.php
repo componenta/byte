@@ -187,7 +187,7 @@ final class Byte implements \Stringable
         $converted = $this->value / $resolved->multiplier();
 
         if ($precision !== null) {
-            $converted = NativeMath::round($converted, $precision, mode: NativeResultMode::Promoting);
+            $converted = NativeMath::round($converted, $precision, mode: NativeResultMode::PreferInteger);
         }
 
         return $converted . $delim . $label;
@@ -242,7 +242,7 @@ final class Byte implements \Stringable
     {
         $value = $this->value / self::resolveUnit($unit)->multiplier();
 
-        return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::Promoting) : $value;
+        return $precision !== null ? NativeMath::round($value, $precision, mode: NativeResultMode::PreferInteger) : $value;
     }
 
     /** Converts bytes to bits. */
@@ -257,7 +257,7 @@ final class Byte implements \Stringable
     public static function humanize(int|float $bytes, int $precision = 2, string $delim = ' '): string
     {
         $unit = ByteUnit::bestFit(abs($bytes));
-        $value = NativeMath::round($bytes / $unit->multiplier(), $precision, mode: NativeResultMode::Promoting);
+        $value = NativeMath::round($bytes / $unit->multiplier(), $precision, mode: NativeResultMode::PreferInteger);
 
         return $value . $delim . $unit->label();
     }
@@ -353,7 +353,7 @@ final class Byte implements \Stringable
 
     public function increment(Byte|int|float|string $value): self
     {
-        return new self(NativeMath::add($this->value, self::parse($value), NativeResultMode::Promoting));
+        return new self(NativeMath::add($this->value, self::parse($value), NativeResultMode::PreferInteger));
     }
 
     /**
@@ -369,7 +369,7 @@ final class Byte implements \Stringable
             );
         }
 
-        return new self(NativeMath::subtract($this->value, $parsed, NativeResultMode::Promoting));
+        return new self(NativeMath::subtract($this->value, $parsed, NativeResultMode::PreferInteger));
     }
 
     /**
@@ -377,13 +377,13 @@ final class Byte implements \Stringable
      */
     public function divide(int|float $value): self
     {
-        return new self(NativeMath::divide($this->value, self::nonZero($value), NativeResultMode::Promoting));
+        return new self(NativeMath::divide($this->value, self::nonZero($value), NativeResultMode::PreferInteger));
     }
 
     /** Dividing two sizes produces a dimensionless ratio. */
     public function ratio(Byte|int|float|string $value): int|float
     {
-        return self::finite(NativeMath::divide($this->value, self::nonZero(self::parse($value)), NativeResultMode::Promoting));
+        return self::finite(NativeMath::divide($this->value, self::nonZero(self::parse($value)), NativeResultMode::PreferInteger));
     }
 
     private static function nonZero(int|float $value): int|float
@@ -397,7 +397,7 @@ final class Byte implements \Stringable
 
     public function multiply(int|float $value): self
     {
-        return new self(NativeMath::multiply($this->value, $value, NativeResultMode::Promoting));
+        return new self(NativeMath::multiply($this->value, $value, NativeResultMode::PreferInteger));
     }
 
     /**
@@ -414,7 +414,7 @@ final class Byte implements \Stringable
             throw new \DivisionByZeroError('Cannot take modulo with zero.');
         }
 
-        return new self(NativeMath::remainder($this->value, $parsed, NativeResultMode::Promoting));
+        return new self(NativeMath::remainder($this->value, $parsed, NativeResultMode::PreferInteger));
     }
 
     public function abs(): self
@@ -470,7 +470,7 @@ final class Byte implements \Stringable
     {
         $values = array_map(static fn (mixed $byte): int|float => self::parse($byte), $bytes);
         try {
-            return new self(NumericAggregate::sum($values, NativeResultMode::Promoting));
+            return new self(NumericAggregate::sum($values, NativeResultMode::PreferInteger));
         } catch (NumberOverflowException $error) {
             throw new \InvalidArgumentException('Byte size must be finite.', previous: $error);
         }
@@ -487,7 +487,7 @@ final class Byte implements \Stringable
             throw new \InvalidArgumentException('Cannot compute average of an empty array.');
         }
 
-        return new self(NumericAggregate::average(array_map(static fn (mixed $byte): int|float => self::parse($byte), $bytes), NativeResultMode::Promoting));
+        return new self(NumericAggregate::average(array_map(static fn (mixed $byte): int|float => self::parse($byte), $bytes), NativeResultMode::PreferInteger));
     }
 
     /**
