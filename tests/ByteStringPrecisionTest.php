@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib\Tests;
 
+use Componenta\Stdlib\BitRate;
 use Componenta\Stdlib\BitRateUnit;
 use Componenta\Stdlib\Byte;
 use Componenta\Stdlib\NumericRange;
@@ -79,3 +80,14 @@ it('preflights the inclusive integer boundary without collecting the range', fun
         ->and(fn () => NumericRange::values(0, $end + 1, $step, $limit)->current())
         ->toThrow(\InvalidArgumentException::class, 'Range exceeds the maximum number of elements.');
 })->skip(PHP_INT_SIZE !== 8, 'Requires native 64-bit integers.');
+
+it('scales decimal transfer-rate literals before rounding to binary64', function (string $literal, float $bits): void {
+    // 1.001 * 1000 = 1001 and 1.001 * 8000 = 8008 exactly in decimal.
+    // The large reference is also an exactly representable binary64 integer.
+    expect(BitRate::fromHumanReadable($literal)->value)->toBe($bits);
+})->with([
+    ['1.001 Kbps', 1001.0],
+    ['1.001 KBps', 8008.0],
+    ['1.001e0 Kbps', 1001.0],
+    ['9007199254740.802 Kbps', 9007199254740802.0],
+]);
