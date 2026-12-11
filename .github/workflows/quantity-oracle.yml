@@ -1,0 +1,58 @@
+name: Exact quantity conversion oracle
+on:
+  push:
+    branches: [refactor/unify-byte-number]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.4'
+            width: 64
+          - php: '8.5'
+            width: 64
+          - php: '8.4'
+            width: 32
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: componenta/number
+          ref: 63b73eaaff3546bea794e0fa5018cb6e5ac38d96
+          path: .oracle-number
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        if: matrix.width == 64
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Verify the exact candidate
+        run: test "$(git -C .oracle-number rev-parse HEAD)" = "63b73eaaff3546bea794e0fa5018cb6e5ac38d96"
+      - name: Run independent rational oracle on native 64-bit PHP
+        if: matrix.width == 64
+        run: python3 tools/verify-unit-conversion.py .oracle-number --width 64
+      - name: Run independent rational oracle on native 32-bit PHP
+        if: matrix.width == 32
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull --platform linux/386 php:8.4.28-cli-trixie
+          mkdir -p "$RUNNER_TEMP/php32-bin"
+          cat > "$RUNNER_TEMP/php32-bin/php" <<'SH'
+          #!/usr/bin/env bash
+          exec docker run --rm --platform linux/386 --network none -i \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE:ro" \
+            -w "$GITHUB_WORKSPACE" php:8.4.28-cli-trixie php "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/php32-bin/php"
+          export PATH="$RUNNER_TEMP/php32-bin:$PATH"
+          python3 tools/verify-unit-conversion.py .oracle-number --width 32

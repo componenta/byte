@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+use Componenta\Number\NativeMath;
+use Componenta\Number\NativeResultMode;
+use Componenta\Number\Exception\NumberOverflowException;
+use Componenta\Stdlib\Byte;
+use Componenta\Stdlib\ByteUnit;
+use Componenta\Stdlib\BitRate;
+use Componenta\Stdlib\BitRateUnit;
+
+$numberRoot = realpath($argv[1] ?? '');
+$byteRoot = realpath(dirname(__DIR__));
+if ($numberRoot === false || $byteRoot === false || !in_array(PHP_INT_SIZE, [4, 8], true)) {
+    throw new RuntimeException('Expected exact native source roots.');
+}
+$roots = ['Componenta\\Number\\' => $numberRoot . '/src/', 'Componenta\\Stdlib\\' => $byteRoot . '/src/'];
+spl_autoload_register(static function (string $class) use ($roots): void {
+    foreach ($roots as $namespace => $root) {
+        if (str_starts_with($class, $namespace)) {
+            $file = $root . str_replace('\\', '/', substr($class, strlen($namespace))) . '.php';
+            if (is_file($file)) {
+                require $file;
+            }
+            return;
+        }
+    }
+});
+foreach ([NativeMath::class => $numberRoot, Byte::class => $byteRoot, BitRate::class => $byteRoot] as $class => $root) {
+    $file = (new ReflectionClass($class))->getFileName();
+    if ($file === false || !str_starts_with($file, $root . '/src/')) {
+        throw new RuntimeException('Unexpected source: ' . $class);
+    }
+}
+set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
+echo json_encode(['php' => PHP_VERSION, 'width' => PHP_INT_SIZE * 8], JSON_THROW_ON_ERROR), PHP_EOL;
+
+while (($line = fgets(STDIN)) !== false) {
+    [$operation, $encoded, $parameter, $preferInteger] = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+    $value = match ($encoded[0]) {
+        'i' => (int) $encoded[1],
+        'f' => unpack('E', hex2bin($encoded[1]))[1],
+        's' => $encoded[1],
+    };
+    $mode = $preferInteger ? NativeResultMode::PreferInteger : NativeResultMode::Checked;
+    try {
+        $result = match ($operation) {
+            'scale' => NativeMath::scaleByPowerOfTen($value, $parameter, $mode),
+            'byte-from' => Byte::from($value, ByteUnit::from($parameter))->value,
+            'byte-to' => Byte::b($value)->getValue(ByteUnit::from($parameter)),
+            'rate-from' => BitRate::from($value, BitRateUnit::from($parameter))->value,
+            'rate-to' => BitRate::bps($value)->getRateValue(BitRateUnit::from($parameter)),
+            'byte-parse' => Byte::parse($value . ' ' . $parameter),
+            'rate-parse' => BitRate::fromHumanReadable($value . ' ' . $parameter)->value,
+            'whole-parse' => Byte::parseWholeBytes($value . ' ' . $parameter),
+            default => throw new LogicException('Unknown oracle operation.'),
+        };
+        if (is_int($result)) {
+            $actual = ['i', (string) $result];
+        } elseif (is_float($result) && is_finite($result)) {
+            $actual = ['f', bin2hex(pack('E', $result))];
+        } else {
+            throw new LogicException('Unexpected result type or nonfinite result.');
+        }
+    } catch (NumberOverflowException) {
+        $actual = ['e', 'overflow'];
+    } catch (InvalidArgumentException) {
+        $actual = ['e', 'invalid'];
+    }
+
+    echo json_encode($actual, JSON_THROW_ON_ERROR), PHP_EOL;
+}
