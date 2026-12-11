@@ -53,6 +53,9 @@ if (($argv[1] ?? '') === '--worker') {
     $limit = -(float) PHP_INT_MIN;
     $oversized = (string) PHP_INT_MAX . '0';
 
+    $ascending = range(1, 32);
+    $descending = range(32, 1);
+
     // Both variants must return the same values and types. These literal
     // references and exact small-integer identities do not use either kernel.
     $cases = [
@@ -82,6 +85,11 @@ if (($argv[1] ?? '') === '--worker') {
         'bitrate-factory-integer' => [static fn (int $i): int|float => BitRate::mbps($i + 1)->value, static fn (int $i): int => 1000000 + $i * 1000000, 30000],
         'bitrate-factory-float' => [static fn (int $i): int|float => BitRate::mbps($i + 0.5)->value, static fn (int $i): float => 500000.0 + 1000000.0 * $i, 30000],
         'bitrate-unit-integral-quotient' => [static fn (int $i): int|float => BitRate::bps(($i + 1) * 8000)->getRateValue(\Componenta\Stdlib\BitRateUnit::KBPS_BYTE), static fn (int $i): int => $i + 1, 30000],
+        // Public aggregation with identical simple integer results in both variants.
+        'byte-max-32' => [static fn (int $i): int|float => Byte::b($i)->max($ascending)->value, static fn (int $i): int => 32, 4000],
+        'bitrate-min-32' => [static fn (int $i): int|float => BitRate::bps($i + 32)->min(...$descending)->value, static fn (int $i): int => 1, 4000],
+        'byte-sum-32' => [static fn (int $i): int|float => Byte::sum($ascending)->value, static fn (int $i): int => 528, 4000],
+        'bitrate-maximum-32' => [static fn (int $i): int|float => BitRate::maximum($ascending)->value, static fn (int $i): int => 32, 4000],
         // Exactly representable steps: compare like-for-like contracts rather
         // than treating the old prematurely rounded progression as correct.
         'byte-range-integer-64' => [

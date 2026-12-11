@@ -14,6 +14,7 @@ use Componenta\Number\NumberParser;
 use Componenta\Number\NumericAggregate;
 use Componenta\Number\NumericComparator;
 use Componenta\Number\NumericSequence;
+use Componenta\Stdlib\Internal\QuantityOperands;
 
 /**
  * Class Byte
@@ -432,25 +433,15 @@ final class Byte implements \Stringable
     /** Returns a new instance with the larger of this value and the given operand(s). */
     public function max(Byte|int|float|string|array $values): self
     {
-        $max = $this->value;
-
-        foreach (is_array($values) ? $values : [$values] as $v) {
-            $max = NumericAggregate::max([$max, self::parse($v)]);
-        }
-
-        return new self($max);
+        $numbers = QuantityOperands::numbers(is_array($values) ? $values : [$values], self::parse(...), $this->value);
+        return new self(NumericAggregate::max($numbers));
     }
 
     /** Returns a new instance with the smaller of this value and the given operand(s). */
     public function min(Byte|int|float|string|array $values): self
     {
-        $min = $this->value;
-
-        foreach (is_array($values) ? $values : [$values] as $v) {
-            $min = NumericAggregate::min([$min, self::parse($v)]);
-        }
-
-        return new self($min);
+        $numbers = QuantityOperands::numbers(is_array($values) ? $values : [$values], self::parse(...), $this->value);
+        return new self(NumericAggregate::min($numbers));
     }
 
 
@@ -475,7 +466,7 @@ final class Byte implements \Stringable
      */
     public static function sum(array $bytes): self
     {
-        $values = array_map(static fn (mixed $byte): int|float => self::parse($byte), $bytes);
+        $values = QuantityOperands::numbers($bytes, self::parse(...));
         try {
             return new self(NumericAggregate::sum($values, NativeResultMode::PreferInteger));
         } catch (NumberOverflowException $error) {
@@ -494,7 +485,7 @@ final class Byte implements \Stringable
             throw new \InvalidArgumentException('Cannot compute average of an empty array.');
         }
 
-        return new self(NumericAggregate::average(array_map(static fn (mixed $byte): int|float => self::parse($byte), $bytes), NativeResultMode::PreferInteger));
+        return new self(NumericAggregate::average(QuantityOperands::numbers($bytes, self::parse(...)), NativeResultMode::PreferInteger));
     }
 
     /**
@@ -508,7 +499,7 @@ final class Byte implements \Stringable
             throw new \InvalidArgumentException('Cannot find maximum of an empty array.');
         }
 
-        $values = array_map(static fn(mixed $byte): int|float => self::parse($byte), $bytes);
+        $values = QuantityOperands::numbers($bytes, self::parse(...));
         return new self(NumericAggregate::max($values));
     }
 
@@ -523,7 +514,7 @@ final class Byte implements \Stringable
             throw new \InvalidArgumentException('Cannot find minimum of an empty array.');
         }
 
-        $values = array_map(static fn(mixed $byte): int|float => self::parse($byte), $bytes);
+        $values = QuantityOperands::numbers($bytes, self::parse(...));
         return new self(NumericAggregate::min($values));
     }
 

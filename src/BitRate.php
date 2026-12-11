@@ -15,6 +15,7 @@ use Componenta\Number\NumericAggregate;
 use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 use Componenta\Number\NumericSequence;
+use Componenta\Stdlib\Internal\QuantityOperands;
 use Componenta\Stdlib\Internal\RateFactors;
 
 /**
@@ -522,13 +523,8 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     public function max(self|int|float|string ...$values): self
     {
-        $max = $this->value;
-
-        foreach ($values as $v) {
-            $max = NumericAggregate::max([$max, self::parse($v)]);
-        }
-
-        return new self($max, $this->displayUnit);
+        $numbers = QuantityOperands::numbers($values, self::parse(...), $this->value);
+        return new self(NumericAggregate::max($numbers), $this->displayUnit);
     }
 
     /**
@@ -538,13 +534,8 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     public function min(self|int|float|string ...$values): self
     {
-        $min = $this->value;
-
-        foreach ($values as $v) {
-            $min = NumericAggregate::min([$min, self::parse($v)]);
-        }
-
-        return new self($min, $this->displayUnit);
+        $numbers = QuantityOperands::numbers($values, self::parse(...), $this->value);
+        return new self(NumericAggregate::min($numbers), $this->displayUnit);
     }
 
 
@@ -601,7 +592,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Cannot compute sum of an empty array.');
         }
 
-        $values = array_map(static fn (mixed $rate): int|float => self::parse($rate), $rates);
+        $values = QuantityOperands::numbers($rates, self::parse(...));
         try {
             return new self(NumericAggregate::sum($values, NativeResultMode::PreferInteger), $displayUnit);
         } catch (NumberOverflowException $error) {
@@ -619,7 +610,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Cannot compute average of an empty array.');
         }
 
-        return new self(NumericAggregate::average(array_map(static fn (mixed $rate): int|float => self::parse($rate), $rates), NativeResultMode::PreferInteger), $displayUnit);
+        return new self(NumericAggregate::average(QuantityOperands::numbers($rates, self::parse(...)), NativeResultMode::PreferInteger), $displayUnit);
     }
 
     /**
@@ -632,7 +623,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Cannot find maximum of an empty array.');
         }
 
-        $values = array_map(static fn(mixed $rate): int|float => self::parse($rate), $rates);
+        $values = QuantityOperands::numbers($rates, self::parse(...));
         return new self(NumericAggregate::max($values), $displayUnit);
     }
 
@@ -646,7 +637,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Cannot find minimum of an empty array.');
         }
 
-        $values = array_map(static fn(mixed $rate): int|float => self::parse($rate), $rates);
+        $values = QuantityOperands::numbers($rates, self::parse(...));
         return new self(NumericAggregate::min($values), $displayUnit);
     }
 
