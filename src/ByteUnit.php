@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use Componenta\Stdlib\Internal\ByteFactors;
+
 enum ByteUnit: string implements ByteUnitInterface
 {
     case B = 'B';
@@ -49,47 +51,23 @@ enum ByteUnit: string implements ByteUnitInterface
         return str_ends_with($this->value, 'iB');
     }
 
-    /**
-     * Canonical exact factors. Values outside the signed 32-bit range
-     * are decimal strings, so neither native width loses the coefficient.
-     */
-    private const array FACTORS = [
-        'B' => 1,
-        'kB' => 1_000,
-        'MB' => 1_000_000,
-        'GB' => 1_000_000_000,
-        'TB' => '1000000000000',
-        'PB' => '1000000000000000',
-        'EB' => '1000000000000000000',
-        'ZB' => '1000000000000000000000',
-        'YB' => '1000000000000000000000000',
-        'KiB' => 1_024,
-        'MiB' => 1_048_576,
-        'GiB' => 1_073_741_824,
-        'TiB' => '1099511627776',
-        'PiB' => '1125899906842624',
-        'EiB' => '1152921504606846976',
-        'ZiB' => '1180591620717411303424',
-        'YiB' => '1208925819614629174706176',
-    ];
-
     /** Nearest native representation of the exact unit factor. */
     public function multiplier(): int|float
     {
-        return self::FACTORS[$this->value] + 0;
+        return ByteFactors::BY_LABEL[$this->value] + 0;
     }
 
     /** Exact positive decimal integer factor, including YB and YiB. */
     public function decimalMultiplier(): string
     {
-        return (string) self::FACTORS[$this->value];
+        return (string) ByteFactors::BY_LABEL[$this->value];
     }
 
     public static function fromLabel(string $label): self
     {
         $label = trim($label);
-        if ($label === 'KB') {
-            return self::KB;
+        if ($label === ByteFactors::KILOBYTE_ALIAS) {
+            return ByteFactors::KILOBYTE_UNIT;
         }
 
         return self::tryFrom($label)

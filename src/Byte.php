@@ -14,6 +14,7 @@ use Componenta\Number\NumberParser;
 use Componenta\Number\NumericAggregate;
 use Componenta\Number\NumericComparator;
 use Componenta\Number\NumericSequence;
+use Componenta\Stdlib\Internal\ByteFactors;
 use Componenta\Stdlib\Internal\QuantityOperands;
 
 /**
@@ -617,9 +618,9 @@ final class Byte implements \Stringable
                 throw new \InvalidArgumentException('Expected a number followed by a byte unit.');
             }
             $number = $matches[1];
-            // The captured label contains only ASCII letters. Canonical labels
-            // can use the enum directly; aliases and errors share resolveUnit().
-            $factor = (ByteUnit::tryFrom($matches[2]) ?? self::resolveUnit($matches[2]))->decimalMultiplier();
+            // The captured label contains only ASCII letters. Both canonical
+            // labels and aliases have an exact coefficient in the shared table.
+            $factor = (string) (ByteFactors::BY_LABEL[$matches[2]] ?? self::resolveUnit($matches[2])->decimalMultiplier());
         }
 
         try {

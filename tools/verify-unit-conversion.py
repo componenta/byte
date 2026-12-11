@@ -185,7 +185,7 @@ def cases(width):
     for literal in literals:
         exact = Fraction(literal)
         integer = not any(c in literal for c in '.eE')
-        for name, factor in BYTE.items():
+        for name, factor in (BYTE | {'KB': 1000}).items():
             scaled = exact * factor
             expected = representation(scaled, integer, lo, hi, error='invalid')
             # Byte normalizes negative zero on storage, including a

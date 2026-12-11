@@ -6,7 +6,6 @@ namespace Componenta\Stdlib\Internal;
 
 use Componenta\Number\NumberParser;
 use Componenta\Number\Exception\NumberExceptionInterface;
-use Componenta\Stdlib\ByteUnit;
 use InvalidArgumentException;
 
 /** @internal Exact conversion of nonnegative decimal sizes to native whole bytes. */
@@ -31,14 +30,13 @@ final class WholeByteParser
             throw new InvalidArgumentException('Invalid whole-byte size.');
         }
 
-        try {
-            $unit = ByteUnit::fromLabel($parts['unit'] ?? 'B');
-        } catch (\ValueError) {
+        $factor = ByteFactors::BY_LABEL[$parts['unit'] ?? 'B'] ?? null;
+        if ($factor === null) {
             throw new InvalidArgumentException('Unsupported byte unit.');
         }
 
         try {
-            $bytes = NumberParser::scaleDecimalToInt($parts['number'], $unit->decimalMultiplier());
+            $bytes = NumberParser::scaleDecimalToInt($parts['number'], (string) $factor);
         } catch (NumberExceptionInterface $error) {
             throw new InvalidArgumentException('Byte count must be a representable whole integer.', previous: $error);
         }

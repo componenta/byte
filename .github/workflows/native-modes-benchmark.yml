@@ -36,6 +36,12 @@ jobs:
           ref: f755511b56f0fe4543e8f7a76fd88e328feffaf1
           path: .candidate-number
           persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: componenta/byte
+          ref: 7a1ad176c3efa10c1455465a39da9834fbc84c6f
+          path: .previous-byte
+          persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
           php-version: ${{ matrix.php }}
@@ -50,3 +56,10 @@ jobs:
           php -l tools/benchmark-native-modes.php
           php tools/benchmark-native-modes.php .before-number .before-byte .candidate-number 0
           php tools/benchmark-native-modes.php .before-number .before-byte .candidate-number 1
+      - name: Compare directly with the previous Byte revision
+        run: |
+          set -euo pipefail
+          test "$(git -C .previous-byte rev-parse HEAD)" = "7a1ad176c3efa10c1455465a39da9834fbc84c6f"
+          test "$(git -C .candidate-number rev-parse HEAD)" = "f755511b56f0fe4543e8f7a76fd88e328feffaf1"
+          php tools/benchmark-native-modes.php .candidate-number .previous-byte .candidate-number 0 current
+          php tools/benchmark-native-modes.php .candidate-number .previous-byte .candidate-number 1 current
