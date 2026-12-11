@@ -18,7 +18,9 @@ function requireCondition(bool $condition, string $message): void
 }
 
 if (($argv[1] ?? '') === '--worker') {
-    [$variant, $numberRoot, $byteRoot] = array_slice($argv, 2, 3);
+    [$variant, $numberRoot, $byteRoot, $opcacheMode] = array_slice($argv, 2, 4);
+    $status = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
+    requireCondition((is_array($status) && ($status['opcache_enabled'] ?? false)) === ($opcacheMode === '1'), 'Unexpected worker OPcache mode.');
     $roots = ['Componenta\\Number\\' => $numberRoot . '/src/', 'Componenta\\Stdlib\\' => $byteRoot . '/src/'];
     spl_autoload_register(static function (string $class) use ($roots): void {
         foreach ($roots as $namespace => $root) {
@@ -42,6 +44,12 @@ if (($argv[1] ?? '') === '--worker') {
     $integerAdd = $variant === 'before'
         ? static fn (int $i): int => IntegerMath::checkedAdd(123 + $i, 456)
         : static fn (int $i): int => IntegerMath::add(123 + $i, 456);
+    $integerSubtract = $variant === 'before'
+        ? static fn (int $i): int => IntegerMath::checkedSubtract(123 + $i, 456)
+        : static fn (int $i): int => IntegerMath::subtract(123 + $i, 456);
+    $integerMultiply = $variant === 'before'
+        ? static fn (int $i): int => IntegerMath::checkedMultiply(123 + $i, 456)
+        : static fn (int $i): int => IntegerMath::multiply(123 + $i, 456);
     $limit = -(float) PHP_INT_MIN;
     $oversized = (string) PHP_INT_MAX . '0';
 
@@ -49,6 +57,9 @@ if (($argv[1] ?? '') === '--worker') {
     // references and exact small-integer identities do not use either kernel.
     $cases = [
         'integer-add-checked' => [$integerAdd, static fn (int $i): int => 579 + $i, 30000],
+        'integer-subtract-checked' => [$integerSubtract, static fn (int $i): int => -333 + $i, 30000],
+        'integer-multiply-checked' => [$integerMultiply, static fn (int $i): int => 56088 + 456 * $i, 30000],
+        'native-add-checked-explicit' => [static fn (int $i): int|float => NativeMath::add(123 + $i, 456, NativeResultMode::Checked), static fn (int $i): int => 579 + $i, 30000],
         'number-add-checked' => [static fn (int $i): int|float => (new Number(123 + $i))->add(456)->value, static fn (int $i): int => 579 + $i, 30000],
         'native-add-prefer-int' => [static fn (int $i): int|float => NativeMath::add(123 + $i, 456, $mode), static fn (int $i): int => 579 + $i, 30000],
         'native-add-mixed-integral' => [static fn (int $i): int|float => NativeMath::add(123 + $i, 456.0, $mode), static fn (int $i): int => 579 + $i, 30000],
@@ -82,7 +93,7 @@ if (($argv[1] ?? '') === '--worker') {
         }
         $results[$name] = ['ns' => (hrtime(true) - $start) / $iterations, 'iterations' => $iterations];
     }
-    echo json_encode(['variant' => $variant, 'php' => PHP_VERSION, 'width' => PHP_INT_SIZE, 'cases' => $results], JSON_THROW_ON_ERROR), PHP_EOL;
+    echo json_encode(['variant' => $variant, 'php' => PHP_VERSION, 'width' => PHP_INT_SIZE, 'opcache' => $opcacheMode, 'cases' => $results], JSON_THROW_ON_ERROR), PHP_EOL;
     exit(0);
 }
 
@@ -90,6 +101,8 @@ $beforeNumber = realpath($argv[1] ?? '');
 $beforeByte = realpath($argv[2] ?? '');
 $afterNumber = realpath($argv[3] ?? '');
 $afterByte = realpath(dirname(__DIR__));
+$opcacheMode = $argv[4] ?? '0';
+requireCondition(in_array($opcacheMode, ['0', '1'], true), 'Expected OPcache mode 0 or 1.');
 requireCondition($beforeNumber !== false && $beforeByte !== false && $afterNumber !== false && $afterByte !== false, 'Pass exact baseline Number, baseline Byte, and candidate Number source directories.');
 $sources = ['before' => [$beforeNumber, $beforeByte], 'after' => [$afterNumber, $afterByte]];
 $samples = [];
@@ -98,7 +111,7 @@ for ($round = 0; $round < 7; ++$round) {
     $order = $round % 2 === 0 ? ['before', 'after'] : ['after', 'before'];
     foreach ($order as $variant) {
         [$numberRoot, $byteRoot] = $sources[$variant];
-        $process = proc_open([PHP_BINARY, '-d', 'opcache.enable_cli=0', '-d', 'display_errors=stderr', __FILE__, '--worker', $variant, $numberRoot, $byteRoot], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $process = proc_open([PHP_BINARY, '-d', 'opcache.enable_cli=' . $opcacheMode, '-d', 'opcache.file_update_protection=0', '-d', 'opcache.jit=disable', '-d', 'display_errors=stderr', __FILE__, '--worker', $variant, $numberRoot, $byteRoot, $opcacheMode], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         requireCondition(is_resource($process), 'Cannot launch benchmark worker.');
         fclose($pipes[0]);
         $output = stream_get_contents($pipes[1]);
@@ -107,7 +120,7 @@ for ($round = 0; $round < 7; ++$round) {
         fclose($pipes[2]);
         requireCondition(proc_close($process) === 0 && $error === '', "Worker failed: $error");
         $result = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
-        requireCondition($result['variant'] === $variant, 'Wrong worker variant.');
+        requireCondition($result['variant'] === $variant && $result['opcache'] === $opcacheMode, 'Wrong worker variant or OPcache mode.');
         $current = [$result['php'], $result['width'], array_keys($result['cases'])];
         $metadata ??= $current;
         requireCondition($metadata === $current, 'Workers disagree on PHP or measured scenarios.');
@@ -124,7 +137,7 @@ foreach ($samples as $name => $byVariant) {
         $medians[$variant] = round($values[3], 1);
     }
     echo 'BENCH ', json_encode([
-        'scenario' => $name, 'php' => $metadata[0], 'integerBytes' => $metadata[1], 'rounds' => 7,
+        'scenario' => $name, 'php' => $metadata[0], 'integerBytes' => $metadata[1], 'opcache' => $opcacheMode === '1', 'rounds' => 7,
         'medianNs' => $medians, 'rawNs' => $byVariant,
     ], JSON_THROW_ON_ERROR), PHP_EOL;
 }

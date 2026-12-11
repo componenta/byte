@@ -33,18 +33,20 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: componenta/number
-          ref: 1b57a300a29f8cd066ba1b30e38740738290384c
+          ref: 60cddca2f3628c7c69b82daab1849844a23dc000
           path: .candidate-number
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
           php-version: ${{ matrix.php }}
+          extensions: opcache
           coverage: none
       - name: Compare exact revisions on one runner
         run: |
           set -euo pipefail
           test "$(git -C .before-number rev-parse HEAD)" = "56d4f4d7b87c98493c17200e46ed9aa1b90421ac"
           test "$(git -C .before-byte rev-parse HEAD)" = "5e5391e5a2351ad868114b6760780ecde2ae071d"
-          test "$(git -C .candidate-number rev-parse HEAD)" = "1b57a300a29f8cd066ba1b30e38740738290384c"
+          test "$(git -C .candidate-number rev-parse HEAD)" = "60cddca2f3628c7c69b82daab1849844a23dc000"
           php -l tools/benchmark-native-modes.php
-          php tools/benchmark-native-modes.php .before-number .before-byte .candidate-number
+          php tools/benchmark-native-modes.php .before-number .before-byte .candidate-number 0
+          php tools/benchmark-native-modes.php .before-number .before-byte .candidate-number 1
