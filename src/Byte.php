@@ -7,6 +7,7 @@ namespace Componenta\Stdlib;
 use Componenta\Number\Exception\NumberOverflowException;
 use Componenta\Number\Exception\NumberExceptionInterface;
 use Componenta\Number\FloatMath;
+use Componenta\Number\IntegerMath;
 use Componenta\Number\NativeMath;
 use Componenta\Number\NativeResultMode;
 use Componenta\Number\NumberParser;
@@ -616,21 +617,19 @@ final class Byte implements \Stringable
         }
 
         if (is_numeric($value)) {
-            return self::parseScaled($value, ByteUnit::B);
+            $number = $value;
+            $factor = '1';
+        } else {
+            if (!preg_match('/\A([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-z]{1,3})\z/', trim($value), $matches)) {
+                throw new \InvalidArgumentException('Expected a number followed by a byte unit.');
+            }
+            $number = $matches[1];
+            $factor = self::resolveUnit($matches[2])->decimalMultiplier();
         }
 
-        if (!preg_match('/\A([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-z]{1,3})\z/', trim($value), $matches)) {
-            throw new \InvalidArgumentException('Expected a number followed by a byte unit.');
-        }
-
-        return self::parseScaled($matches[1], self::resolveUnit($matches[2]));
-    }
-
-    private static function parseScaled(string $number, ByteUnit $unit): int|float
-    {
         try {
             // Byte normalizes negative zero on construction, as before.
-            return NumberParser::scaleDecimal($number, $unit->decimalMultiplier(), allowUnderflow: true) + 0;
+            return NumberParser::scaleDecimal($number, $factor, allowUnderflow: true) + 0;
         } catch (NumberOverflowException $error) {
             throw new \InvalidArgumentException('Byte size must be finite.', previous: $error);
         }
@@ -648,28 +647,34 @@ final class Byte implements \Stringable
     private static function convertUnit(int|float $value, ByteUnit $unit, bool $divide): int|float
     {
         // Scaling by a positive integral unit cannot change integer zero.
-        if ($unit === ByteUnit::B || $value === 0) {
+        if ($value === 0) {
+            return 0;
+        }
+        if ($unit === ByteUnit::B) {
             return self::finite($value);
         }
-        $mode = is_int($value) ? NativeResultMode::PreferInteger : null;
         try {
-            // YB is the only supported byte factor not exactly representable
-            // as either a native integer or binary64. Keep its exact decimal
-            // power path; other units use the same ordinary numeric kernel.
+            // YB alone requires the exact decimal power path.
             if ($unit === ByteUnit::YB) {
-                return NativeMath::scaleByPowerOfTen($value, $divide ? -24 : 24, $mode);
+                return NativeMath::scaleByPowerOfTen(
+                    $value,
+                    $divide ? -24 : 24,
+                    is_int($value) ? NativeResultMode::PreferInteger : null,
+                );
             }
             $factor = $unit->multiplier();
             if (is_float($value)) {
                 // Both operands have exact binary64 representations here.
-                // No mixed-integer precision probe is needed.
                 return $divide
                     ? FloatMath::divide($value, $factor)
                     : FloatMath::multiply($value, $factor);
             }
-            return $divide
-                ? NativeMath::divide($value, $factor, $mode)
-                : NativeMath::multiply($value, $factor, $mode);
+            if ($divide) {
+                return NativeMath::divide($value, $factor, NativeResultMode::PreferInteger);
+            }
+            return is_int($factor)
+                ? IntegerMath::multiply($value, $factor, NativeResultMode::PreferInteger)
+                : NativeMath::multiply($value, $factor, NativeResultMode::PreferInteger);
         } catch (NumberOverflowException $error) {
             throw new \InvalidArgumentException('Byte size must be finite.', previous: $error);
         }
