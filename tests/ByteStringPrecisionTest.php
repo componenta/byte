@@ -132,3 +132,31 @@ it('preserves rate factory domain validation and explicit display units', functi
         ->and(BitRate::megabytesPerSecond(0.5)->value)->toBe(4000000.0)
         ->and(fn () => BitRate::mbps(PHP_FLOAT_MAX))->toThrow(\InvalidArgumentException::class);
 });
+
+it('uses the named rate factory display default when an optional unit is null', function (): void {
+    // Literal factors and default display units are independent of factory
+    // implementation and of BitRateUnit::bitsFactor().
+    foreach ([
+        ['bps', BitRateUnit::BPS, 2],
+        ['kbps', BitRateUnit::KBPS, 2_000],
+        ['mbps', BitRateUnit::MBPS, 2_000_000],
+        ['gbps', BitRateUnit::GBPS, 2_000_000_000],
+        ['tbps', BitRateUnit::TBPS, 2_000_000_000_000],
+        ['bytesPerSecond', BitRateUnit::BPS_BYTE, 16],
+        ['kilobytesPerSecond', BitRateUnit::KBPS_BYTE, 16_000],
+        ['megabytesPerSecond', BitRateUnit::MBPS_BYTE, 16_000_000],
+        ['gigabytesPerSecond', BitRateUnit::GBPS_BYTE, 16_000_000_000],
+        ['terabytesPerSecond', BitRateUnit::TBPS_BYTE, 16_000_000_000_000],
+        ['ofBps', BitRateUnit::MBPS, 2],
+    ] as [$factory, $unit, $expected]) {
+        $default = BitRate::$factory(2);
+        $implicit = BitRate::$factory(2, null);
+        $explicit = BitRate::$factory(2, BitRateUnit::BPS_BYTE);
+        expect($default->value)->toBe($expected)
+            ->and($default->displayUnit)->toBe($unit)
+            ->and($implicit->value)->toBe($expected)
+            ->and($implicit->displayUnit)->toBe($unit)
+            ->and($explicit->value)->toBe($expected)
+            ->and($explicit->displayUnit)->toBe(BitRateUnit::BPS_BYTE);
+    }
+});
