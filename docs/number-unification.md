@@ -24,3 +24,20 @@ The candidate Number source is now `56d4f4d7b87c98493c17200e46ed9aa1b90421ac` on
 Use the exact Number revision `a3af0e4a43304df3ad9a953f0ae5bc23896870c8`. The quantity adapter selects `NativeResultMode::PreferInteger` (the renamed explicit representation policy). Number's strict default remains unchanged. Checked integer arithmetic and explicit finite promotion now share the same IntegerMath operations; the earlier checked-only names are removed, with no aliases. The quantity methods and dimensions are unchanged. Expected integer overflow, an overflowing intermediate transfer product, integer rounding promotion, and nullable integral normalization no longer use exception-driven control flow in NativeMath/NumberParser. Existing Byte contract tests retain their expectations. Acceptance requires a fresh exact-source CI run.
 
 The shared overflow dispatcher was factored into one typed IntegerMath boundary at `a6ed4eb0fcc2a1558167f28c19440f3bb03ccda6`. The actual PHP operator result can be an integer or a float; an overflowing float is discarded and the exact binary64 result is reconstructed from the original operands. The checked default still throws on overflow. PHPStan MAX passed at that Number revision without exclusions. The paired benchmark compares the former Byte `5e5391e5a2351ad868114b6760780ecde2ae071d` / Number `56d4f4d7b87c98493c17200e46ed9aa1b90421ac` with the current Byte and exact new Number source on the same runner. It checks actual public results and types, uses fresh processes, deterministic inputs, warmup and seven alternating samples per variant. It reports medians and raw measurements; no unsupported performance threshold or release is implied.
+
+### First paired comparison and fast-path correction
+
+[First comparison](https://github.com/componenta/byte/actions/runs/48783674932) of `a6ed4eb0fcc2a1558167f28c19440f3bb03ccda6` versus the pre-refactor baseline passed every exact result check. Median ns/op (before / after):
+
+| Scenario | PHP 8.4.28 | PHP 8.5.13 |
+|---|---:|---:|
+| Checked IntegerMath add | 75.0 / 159.9 | 89.0 / 191.6 |
+| Number add | 405.1 / 429.1 | 469.7 / 502.6 |
+| Native mixed integral add | 405.0 / 425.1 | 486.8 / 522.8 |
+| Native mixed fractional add | 1074.9 / 590.6 | 1336.9 / 719.4 |
+| Native add overflow | 4810.0 / 3911.1 | 5188.1 / 4533.2 |
+| Transfer with intermediate overflow | 6167.0 / 5343.9 | 7005.8 / 6291.6 |
+| Rejected fractional native integer parse | 464.5 / 121.6 | 546.1 / 154.9 |
+| Successful native integer parse | 63.3 / 84.3 | 75.5 / 102.3 |
+
+The initial common dispatcher slowed successful checked integer operations and is not accepted as a performance improvement across the board. The new exact Number revision `1b57a300a29f8cd066ba1b30e38740738290384c` invokes the overflow-only dispatcher only after a nullable probe of the actual native integer result. This preserves the typed PHP boundary without analyzer exclusions; a rejected float result cannot be cast back into a native integer. Native parser entry points return an existing int directly and mixed operand normalization probes only the float. The next comparison retains the same original baseline, scenario inputs, validation and paired methodology. Existing tests and static-analysis gates remain unchanged.
