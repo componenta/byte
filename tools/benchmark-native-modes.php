@@ -72,6 +72,18 @@ if (($argv[1] ?? '') === '--worker') {
         'parse-integer-overflow-rejected' => [static fn (int $i): ?int => NumberParser::tryParseInt($oversized), static fn (int $i): ?int => null, 30000],
         'byte-increment-mixed' => [static fn (int $i): int|float => Byte::b(123 + $i)->increment(456.0)->value, static fn (int $i): int => 579 + $i, 30000],
         'bitrate-transfer-overflow' => [static fn (int $i): int|float => BitRate::bps(PHP_INT_MAX - $i)->calculateTransferAmount(8)->value, static fn (int $i): int => PHP_INT_MAX - $i, 2000],
+        // Exactly representable steps: compare like-for-like contracts rather
+        // than treating the old prematurely rounded progression as correct.
+        'byte-range-integer-64' => [
+            static fn (int $i): array => array_map(static fn (Byte $size): int|float => $size->value, Byte::range($i, $i + 63, 1)),
+            static fn (int $i): array => range($i, $i + 63),
+            128,
+        ],
+        'byte-range-binary-fraction-65' => [
+            static fn (int $i): array => array_map(static fn (Byte $size): int|float => $size->value, Byte::range($i + 0.5, $i + 8.5, 0.125)),
+            static fn (int $i): array => array_map(static fn (int $k): float => ($i * 8 + 4 + $k) / 8.0, range(0, 64)),
+            128,
+        ],
     ];
     $results = [];
     foreach ($cases as $name => [$call, $expected, $iterations]) {
@@ -82,7 +94,7 @@ if (($argv[1] ?? '') === '--worker') {
         }
         // Identical verification overhead in each measured variant; no
         // repeated expectation computation is charged to the measurement.
-        for ($i = 0; $i < 512; ++$i) {
+        for ($i = 0; $i < min(512, $iterations); ++$i) {
             requireCondition($call($i & 31) === $values[$i & 31], "Warmup failed: $name.");
         }
         $start = hrtime(true);
