@@ -87,20 +87,24 @@ enum BitRateUnit: string
         if ($canonical !== null) {
             return $canonical;
         }
-        $normalized = self::normalizeLabel($label);
+        $normalized = str_replace([' ', '_', '-'], '', trim($label));
+        if (preg_match('/\A([kKmMgGtT]?)([bB])(?:[pP][sS]|\/[sS])\z/', $normalized, $symbol) === 1) {
+            // Preserve the bit/byte symbol while canonicalizing the prefix and suffix.
+            return self::from(strtoupper($symbol[1]) . $symbol[2] . 'ps');
+        }
 
-        return match ($normalized) {
-            'bps', 'bitps', 'bit/s', 'bits/s', 'bitsec', 'bit/sec', 'bits/sec' => self::BPS,
-            'kbps', 'kbitps', 'kbit/s', 'kbits/s', 'kilobit/s', 'kilobits/s' => self::KBPS,
-            'mbps', 'mbitps', 'mbit/s', 'mbits/s', 'megabit/s', 'megabits/s' => self::MBPS,
-            'gbps', 'gbitps', 'gbit/s', 'gbits/s', 'gigabit/s', 'gigabits/s' => self::GBPS,
-            'tbps', 'tbitps', 'tbit/s', 'tbits/s', 'terabit/s', 'terabits/s' => self::TBPS,
+        return match (strtolower($normalized)) {
+            'bitps', 'bit/s', 'bits/s', 'bitsec', 'bit/sec', 'bits/sec' => self::BPS,
+            'kbitps', 'kbit/s', 'kbits/s', 'kilobit/s', 'kilobits/s' => self::KBPS,
+            'mbitps', 'mbit/s', 'mbits/s', 'megabit/s', 'megabits/s' => self::MBPS,
+            'gbitps', 'gbit/s', 'gbits/s', 'gigabit/s', 'gigabits/s' => self::GBPS,
+            'tbitps', 'tbit/s', 'tbits/s', 'terabit/s', 'terabits/s' => self::TBPS,
 
-            'Bps', 'byteps', 'byte/s', 'bytes/s', 'bytesec', 'byte/sec', 'bytes/sec' => self::BPS_BYTE,
-            'KBps', 'KB/s', 'kB/s', 'kbyte/s', 'kbytes/s', 'kilobyte/s', 'kilobytes/s' => self::KBPS_BYTE,
-            'MBps', 'MB/s', 'mB/s', 'mbyte/s', 'mbytes/s', 'megabyte/s', 'megabytes/s' => self::MBPS_BYTE,
-            'GBps', 'GB/s', 'gB/s', 'gbyte/s', 'gbytes/s', 'gigabyte/s', 'gigabytes/s' => self::GBPS_BYTE,
-            'TBps', 'TB/s', 'tB/s', 'tbyte/s', 'tbytes/s', 'terabyte/s', 'terabytes/s' => self::TBPS_BYTE,
+            'byteps', 'byte/s', 'bytes/s', 'bytesec', 'byte/sec', 'bytes/sec' => self::BPS_BYTE,
+            'kbyte/s', 'kbytes/s', 'kilobyte/s', 'kilobytes/s' => self::KBPS_BYTE,
+            'mbyte/s', 'mbytes/s', 'megabyte/s', 'megabytes/s' => self::MBPS_BYTE,
+            'gbyte/s', 'gbytes/s', 'gigabyte/s', 'gigabytes/s' => self::GBPS_BYTE,
+            'tbyte/s', 'tbytes/s', 'terabyte/s', 'terabytes/s' => self::TBPS_BYTE,
 
             default => throw new \ValueError("Unknown bit-rate unit label: {$label}"),
         };
@@ -143,41 +147,5 @@ enum BitRateUnit: string
     public function label(): string
     {
         return $this->value;
-    }
-
-    private static function normalizeLabel(string $label): string
-    {
-        $label = str_replace([' ', '_', '-'], '', trim($label));
-        if (preg_match('/\A([kKmMgGtT]?)([bB])(?:[pP][sS]|\/[sS])\z/', $label, $symbol) === 1) {
-            $prefix = strtoupper($symbol[1]);
-            return $symbol[2] === 'B' ? $prefix . 'Bps' : strtolower($prefix) . 'bps';
-        }
-
-        // Preserve uppercase B in byte units because Mbps and MBps are different.
-        foreach (self::cases() as $case) {
-            if ($label === $case->value) {
-                return $case->value;
-            }
-        }
-
-        $lower = strtolower($label);
-
-        // Common canonical bit labels can be fully lowercased.
-        return match ($lower) {
-            'bps', 'bitps', 'bit/s', 'bits/s', 'bitsec', 'bit/sec', 'bits/sec' => $lower,
-            'kbps', 'kbitps', 'kbit/s', 'kbits/s', 'kilobit/s', 'kilobits/s' => $lower,
-            'mbps', 'mbitps', 'mbit/s', 'mbits/s', 'megabit/s', 'megabits/s' => $lower,
-            'gbps', 'gbitps', 'gbit/s', 'gbits/s', 'gigabit/s', 'gigabits/s' => $lower,
-            'tbps', 'tbitps', 'tbit/s', 'tbits/s', 'terabit/s', 'terabits/s' => $lower,
-
-            // For byte units, normalize explicit words and slash labels to canonical case.
-            'byteps', 'byte/s', 'bytes/s', 'bytesec', 'byte/sec', 'bytes/sec' => 'Bps',
-            'kbyte/s', 'kbytes/s', 'kilobyte/s', 'kilobytes/s' => 'KBps',
-            'mbyte/s', 'mbytes/s', 'megabyte/s', 'megabytes/s' => 'MBps',
-            'gbyte/s', 'gbytes/s', 'gigabyte/s', 'gigabytes/s' => 'GBps',
-            'tbyte/s', 'tbytes/s', 'terabyte/s', 'terabytes/s' => 'TBps',
-
-            default => $label,
-        };
     }
 }

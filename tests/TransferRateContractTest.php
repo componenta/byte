@@ -72,3 +72,45 @@ it('uses the exact numeric rate parser for transfer time even with a long cancel
     expect(BitRate::bps(1)->equalTo($literal))->toBeTrue()
         ->and(Byte::b(1)->getTransferTime($literal))->toBe(8.0);
 });
+
+it('resolves every supported rate label family without losing the bit or byte symbol', function (): void {
+    $labels = [
+        'bps' => ['bps', 'bitps', 'bit/s', 'bits/s', 'bitsec', 'bit/sec', 'bits/sec'],
+        'Kbps' => ['Kbps', 'kbps', 'kbitps', 'kbit/s', 'kbits/s', 'kilobit/s', 'kilobits/s'],
+        'Mbps' => ['Mbps', 'mbps', 'mbitps', 'mbit/s', 'mbits/s', 'megabit/s', 'megabits/s'],
+        'Gbps' => ['Gbps', 'gbps', 'gbitps', 'gbit/s', 'gbits/s', 'gigabit/s', 'gigabits/s'],
+        'Tbps' => ['Tbps', 'tbps', 'tbitps', 'tbit/s', 'tbits/s', 'terabit/s', 'terabits/s'],
+        'Bps' => ['Bps', 'BPS', 'byteps', 'byte/s', 'bytes/s', 'bytesec', 'byte/sec', 'bytes/sec'],
+        'KBps' => ['KBps', 'kB/s', 'KB/s', 'kbyte/s', 'kbytes/s', 'kilobyte/s', 'kilobytes/s'],
+        'MBps' => ['MBps', 'mB/s', 'MB/s', 'mbyte/s', 'mbytes/s', 'megabyte/s', 'megabytes/s'],
+        'GBps' => ['GBps', 'gB/s', 'GB/s', 'gbyte/s', 'gbytes/s', 'gigabyte/s', 'gigabytes/s'],
+        'TBps' => ['TBps', 'tB/s', 'TB/s', 'tbyte/s', 'tbytes/s', 'terabyte/s', 'terabytes/s'],
+    ];
+    foreach ($labels as $canonical => $aliases) {
+        $expected = BitRateUnit::from($canonical);
+        foreach ($aliases as $alias) {
+            expect(BitRateUnit::fromLabel($alias))->toBe($expected)
+                ->and(BitRateUnit::fromLabel('  ' . implode('_', str_split($alias)) . '  '))->toBe($expected);
+        }
+        // Prefix and suffix are case-insensitive; the b/B symbol is not.
+        $prefix = substr($canonical, 0, -3);
+        $symbol = substr($canonical, -3, 1);
+        foreach (array_unique([strtoupper($prefix), strtolower($prefix)]) as $p) {
+            foreach (['ps', 'pS', 'Ps', 'PS', '/s', '/S'] as $suffix) {
+                expect(BitRateUnit::fromLabel($p . $symbol . $suffix))->toBe($expected);
+            }
+        }
+    }
+
+    expect(BitRateUnit::fromLabel('MEGA-BIT/S'))->toBe(BitRateUnit::MBPS)
+        ->and(BitRateUnit::fromLabel('Mega_Bytes/s'))->toBe(BitRateUnit::MBPS_BYTE)
+        ->and(BitRateUnit::fromLabel('mB/s'))->toBe(BitRateUnit::MBPS_BYTE)
+        ->and(BitRateUnit::fromLabel('Mb/s'))->toBe(BitRateUnit::MBPS);
+});
+
+it('rejects unsupported rate labels with the original input in the diagnostic', function (): void {
+    foreach (['', 'B', 'bit', 'Mbit', 'PBps', 'KiBps', 'mBps/s', 'GB/', 'kbitsec', 'bytesps', 'kbyteps', "k\tbps", 'bps/s', '/s', 'MB/s/s', 'foo'] as $label) {
+        expect(fn () => BitRateUnit::fromLabel($label))->toThrow(ValueError::class, "Unknown bit-rate unit label: {$label}");
+    }
+});
+
