@@ -558,11 +558,9 @@ final class Byte implements \Stringable
      */
     public function getTransferTime(BitRate|int|float|string $bitRate): float
     {
-        $bitsPerSecond = $bitRate instanceof BitRate
-            ? $bitRate->value
-            : (is_numeric($bitRate) ? $bitRate + 0 : BitRate::fromHumanReadable($bitRate)->value);
+        $bitsPerSecond = BitRate::parse($bitRate);
 
-        if ($this->value < 0 || !is_finite($bitsPerSecond) || $bitsPerSecond <= 0) {
+        if ($this->value < 0 || $bitsPerSecond <= 0) {
             throw new \InvalidArgumentException('Bit rate must be greater than zero.');
         }
 

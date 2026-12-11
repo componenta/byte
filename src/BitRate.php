@@ -273,7 +273,7 @@ final class BitRate implements \Stringable, \JsonSerializable
 
     public function compare(self|int|float|string $operand): int
     {
-        return NumericComparator::compareNative($this->value, self::operandValue($operand));
+        return NumericComparator::compareNative($this->value, self::parse($operand));
     }
 
     public function equalTo(self|int|float|string $operand): bool
@@ -288,7 +288,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Comparison tolerance must be finite and nonnegative.');
         }
 
-        $b = self::operandValue($operand);
+        $b = self::parse($operand);
         if ($epsilon === 0.0) {
             return NumericComparator::compareNative($this->value, $b) === 0;
         }
@@ -432,7 +432,7 @@ final class BitRate implements \Stringable, \JsonSerializable
 
     public function increment(self|int|float|string $value): self
     {
-        return new self(NativeMath::add($this->value, self::operandValue($value), NativeResultMode::PreferInteger), $this->displayUnit);
+        return new self(NativeMath::add($this->value, self::parse($value), NativeResultMode::PreferInteger), $this->displayUnit);
     }
 
     /**
@@ -440,7 +440,7 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     public function decrement(self|int|float|string $value): self
     {
-        $operand = self::operandValue($value);
+        $operand = self::parse($value);
 
         if (NumericComparator::compareNative($operand, $this->value) > 0) {
             throw new \InvalidArgumentException(
@@ -516,7 +516,7 @@ final class BitRate implements \Stringable, \JsonSerializable
         $max = $this->value;
 
         foreach ($values as $v) {
-            $max = NumericAggregate::max([$max, self::operandValue($v)]);
+            $max = NumericAggregate::max([$max, self::parse($v)]);
         }
 
         return new self($max, $this->displayUnit);
@@ -532,7 +532,7 @@ final class BitRate implements \Stringable, \JsonSerializable
         $min = $this->value;
 
         foreach ($values as $v) {
-            $min = NumericAggregate::min([$min, self::operandValue($v)]);
+            $min = NumericAggregate::min([$min, self::parse($v)]);
         }
 
         return new self($min, $this->displayUnit);
@@ -592,7 +592,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Cannot compute sum of an empty array.');
         }
 
-        $values = array_map(static fn (mixed $rate): int|float => self::operandValue($rate), $rates);
+        $values = array_map(static fn (mixed $rate): int|float => self::parse($rate), $rates);
         try {
             return new self(NumericAggregate::sum($values, NativeResultMode::PreferInteger), $displayUnit);
         } catch (NumberOverflowException $error) {
@@ -609,7 +609,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Cannot compute average of an empty array.');
         }
 
-        return new self(NumericAggregate::average(array_map(static fn (mixed $rate): int|float => self::operandValue($rate), $rates), NativeResultMode::PreferInteger), $displayUnit);
+        return new self(NumericAggregate::average(array_map(static fn (mixed $rate): int|float => self::parse($rate), $rates), NativeResultMode::PreferInteger), $displayUnit);
     }
 
     /**
@@ -621,7 +621,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Cannot find maximum of an empty array.');
         }
 
-        $values = array_map(static fn(mixed $rate): int|float => self::operandValue($rate), $rates);
+        $values = array_map(static fn(mixed $rate): int|float => self::parse($rate), $rates);
         return new self(NumericAggregate::max($values), $displayUnit);
     }
 
@@ -634,7 +634,7 @@ final class BitRate implements \Stringable, \JsonSerializable
             throw new \InvalidArgumentException('Cannot find minimum of an empty array.');
         }
 
-        $values = array_map(static fn(mixed $rate): int|float => self::operandValue($rate), $rates);
+        $values = array_map(static fn(mixed $rate): int|float => self::parse($rate), $rates);
         return new self(NumericAggregate::min($values), $displayUnit);
     }
 
@@ -654,9 +654,9 @@ final class BitRate implements \Stringable, \JsonSerializable
         self|int|float|string $step        = 1000,
         BitRateUnit           $displayUnit = BitRateUnit::MBPS,
     ): array {
-        $startValue = self::operandValue($start);
-        $endValue   = self::operandValue($end);
-        $stepValue  = self::operandValue($step);
+        $startValue = self::parse($start);
+        $endValue   = self::parse($end);
+        $stepValue  = self::parse($step);
 
         $result = [];
         try {
@@ -712,7 +712,15 @@ final class BitRate implements \Stringable, \JsonSerializable
         return is_nan($value) ? 'NAN' : (string) $value;
     }
 
-    private static function operandValue(self|int|float|string $operand): int|float
+    /**
+     * Resolve a nonnegative finite rate to bits per second. Numeric values
+     * and unitless numeric strings are in bps; labeled strings use their
+     * exact decimal unit factor. This is also the shared operand parser.
+     *
+     * @throws \InvalidArgumentException For an invalid rate.
+     * @throws \ValueError For an unsupported unit.
+     */
+    public static function parse(self|int|float|string $operand): int|float
     {
         if ($operand instanceof self) {
             return $operand->value;
