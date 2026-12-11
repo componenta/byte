@@ -91,3 +91,18 @@ it('scales decimal transfer-rate literals before rounding to binary64', function
     ['1.001e0 Kbps', 1001.0],
     ['9007199254740.802 Kbps', 9007199254740802.0],
 ]);
+
+it('scales byte literals before narrowing decimal and scientific operands', function (): void {
+    // Decimal multiplication, not a pre-rounded binary64 operand.
+    expect(Byte::parse('1.001e0 kB'))->toBe(1001.0)
+        ->and(Byte::parse('1e-330 YiB'))->toBe(1.2089258196146292e-306);
+});
+
+it('rounds unit quotients from the original native integer', function (): void {
+    // Exact rational references, rounded once to nearest binary64:
+    // 9007199254740995 / 1000, and the same numerator / 8000.
+    $size = Byte::b(9007199254740995);
+    $rate = BitRate::bps(9007199254740995);
+    expect($size->getValue('kB'))->toBe(9007199254740.994)
+        ->and($rate->getRateValue(BitRateUnit::KBPS_BYTE))->toBe(1125899906842.6243);
+})->skip(PHP_INT_SIZE !== 8, 'Requires native 64-bit integers.');
