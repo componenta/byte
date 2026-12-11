@@ -723,6 +723,11 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     public static function parse(self|int|float|string $operand): int|float
     {
+        // A nonnegative native integer already satisfies the rate invariant.
+        if (is_int($operand) && $operand >= 0) {
+            return $operand;
+        }
+
         if ($operand instanceof self) {
             return $operand->value;
         }
