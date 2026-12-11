@@ -100,3 +100,22 @@ it('uses the exact SI yottabyte factor for native numeric conversions', function
         ->and(bin2hex(pack('E', Byte::b(1)->getValue('YB'))))->toBe('3af357c299a88ea7')
         ->and(bin2hex(pack('E', Byte::b(1.0)->getValue('YB'))))->toBe('3af357c299a88ea7');
 });
+
+it('preserves integer and floating zero across every quantity unit', function (): void {
+    foreach (\Componenta\Stdlib\ByteUnit::cases() as $unit) {
+        expect(Byte::from(0, $unit)->value)->toBe(0)
+            ->and(Byte::b(0)->getValue($unit))->toBe(0)
+            ->and(Byte::b(0)->getValue($unit, -3))->toBe(0)
+            ->and(Byte::from(0.0, $unit)->value)->toBe(0.0)
+            ->and(Byte::b(0.0)->getValue($unit))->toBe(0.0);
+    }
+    foreach (BitRateUnit::cases() as $unit) {
+        expect(BitRate::from(0, $unit)->value)->toBe(0)
+            ->and(BitRate::bps(0)->getRateValue($unit))->toBe(0)
+            ->and(BitRate::bps(0)->getRateValue($unit, -3))->toBe(0)
+            ->and(BitRate::from(0.0, $unit)->value)->toBe(0.0)
+            ->and(BitRate::bps(0.0)->getRateValue($unit))->toBe(0.0)
+            ->and(bin2hex(pack('E', BitRate::from(-0.0, $unit)->value)))->toBe('8000000000000000')
+            ->and(bin2hex(pack('E', BitRate::bps(-0.0)->getRateValue($unit))))->toBe('8000000000000000');
+    }
+});

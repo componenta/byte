@@ -643,7 +643,8 @@ final class Byte implements \Stringable
 
     private static function convertUnit(int|float $value, ByteUnit $unit, bool $divide): int|float
     {
-        if ($unit === ByteUnit::B) {
+        // Scaling by a positive integral unit cannot change integer zero.
+        if ($unit === ByteUnit::B || $value === 0) {
             return self::finite($value);
         }
         $mode = is_int($value) ? NativeResultMode::PreferInteger : NativeResultMode::Checked;

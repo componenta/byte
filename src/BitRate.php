@@ -118,6 +118,9 @@ final class BitRate implements \Stringable, \JsonSerializable
                 'BitRate value must be >= 0, ' . self::describeNumber($value) . ' given.'
             );
         }
+        if ($value === 0 || $unit === BitRateUnit::BPS) {
+            return new self($value, $displayUnit ?? $unit);
+        }
         try {
             // All rate factors are exactly representable. Retain the float
             // representation of a float input, including signed zero.
@@ -246,6 +249,9 @@ final class BitRate implements \Stringable, \JsonSerializable
     /** Raw numeric value in the given unit without formatting. */
     public function getRateValue(BitRateUnit $unit, ?int $precision = null): float|int
     {
+        if ($this->value === 0) {
+            return 0;
+        }
         $value = NativeMath::divide(
             $this->value,
             $unit->bitsFactor(),
