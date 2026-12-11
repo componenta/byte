@@ -52,6 +52,22 @@ while (($line = fgets(STDIN)) !== false) {
             'byte-from' => Byte::from($value, ByteUnit::from($parameter))->value,
             'byte-to' => Byte::b($value)->getValue(ByteUnit::from($parameter)),
             'rate-from' => BitRate::from($value, BitRateUnit::from($parameter))->value,
+            'rate-named' => (match ($parameter) {
+                'bps' => BitRate::bps($value),
+                'Kbps' => BitRate::kbps($value),
+                'Mbps' => BitRate::mbps($value),
+                'Gbps' => BitRate::gbps($value),
+                'Tbps' => BitRate::tbps($value),
+                'Bps' => BitRate::bytesPerSecond($value),
+                'KBps' => BitRate::kilobytesPerSecond($value),
+                'MBps' => BitRate::megabytesPerSecond($value),
+                'GBps' => BitRate::gigabytesPerSecond($value),
+                'TBps' => BitRate::terabytesPerSecond($value),
+            })->value,
+            'byte-factor-native' => ByteUnit::from($parameter)->multiplier(),
+            'byte-factor-decimal' => ByteUnit::from($parameter)->decimalMultiplier(),
+            'rate-factor-native' => BitRateUnit::from($parameter)->bitsFactor(),
+            'rate-factor-decimal' => BitRateUnit::from($parameter)->decimalBitsFactor(),
             'rate-to' => BitRate::bps($value)->getRateValue(BitRateUnit::from($parameter)),
             'byte-parse' => Byte::parse($value . ' ' . $parameter),
             'rate-parse' => BitRate::fromHumanReadable($value . ' ' . $parameter)->value,
@@ -62,6 +78,8 @@ while (($line = fgets(STDIN)) !== false) {
             $actual = ['i', (string) $result];
         } elseif (is_float($result) && is_finite($result)) {
             $actual = ['f', bin2hex(pack('E', $result))];
+        } elseif (is_string($result) && in_array($operation, ['byte-factor-decimal', 'rate-factor-decimal'], true)) {
+            $actual = ['s', $result];
         } else {
             throw new LogicException('Unexpected result type or nonfinite result.');
         }

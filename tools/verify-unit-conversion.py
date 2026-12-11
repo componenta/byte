@@ -92,6 +92,14 @@ def cases(width):
     def row(op, value, parameter, prefer, expected):
         return ([op, encode(value), parameter, prefer], expected)
 
+    # Metadata is part of the public unit contract. The factors here are
+    # mathematical definitions, not values retrieved from the PHP enums.
+    for family, factors in (('byte', BYTE), ('rate', RATE)):
+        for name, factor in factors.items():
+            yield row(f'{family}-factor-native', 0, name, True,
+                      representation(Fraction(factor), True, lo, hi))
+            yield row(f'{family}-factor-decimal', 0, name, True, ['s', str(factor)])
+
     for value in native_cases(width, rng):
         exact = Fraction(value)
         integer = isinstance(value, int)
@@ -109,9 +117,14 @@ def cases(width):
                 yield row(op, value, name, True, expected)
         if value >= 0:
             for name, factor in RATE.items():
-                for op, result in (('rate-from', exact * factor), ('rate-to', exact / factor)):
+                for op, result in (('rate-from', exact * factor), ('rate-named', exact * factor),
+                                   ('rate-to', exact / factor)):
                     expected = representation(result, integer, lo, hi, negative_zero=neg, error='invalid')
                     yield row(op, value, name, True, expected)
+
+        else:
+            for name in RATE:
+                yield row('rate-named', value, name, True, ['e', 'invalid'])
 
         exponents = {-632, -631, -600, -325, -324, -309, -308, -24, -23, -22,
                      -19, -18, -10, -9, -1, 0, 1, 9, 10, 18, 19, 22, 23, 24,

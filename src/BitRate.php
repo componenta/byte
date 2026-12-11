@@ -15,6 +15,7 @@ use Componenta\Number\NumericAggregate;
 use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 use Componenta\Number\NumericSequence;
+use Componenta\Stdlib\Internal\RateFactors;
 
 /**
  * Represents a data-transfer rate.
@@ -91,55 +92,46 @@ final class BitRate implements \Stringable, \JsonSerializable
 
     public static function kbps(int|float $value, ?BitRateUnit $displayUnit = null): self
     {
-        $unit = BitRateUnit::KBPS;
-        return new self($value, $displayUnit ?? $unit, $unit->bitsFactor());
+        return new self($value, $displayUnit ?? BitRateUnit::KBPS, RateFactors::KBPS + 0);
     }
 
     public static function mbps(int|float $value, ?BitRateUnit $displayUnit = null): self
     {
-        $unit = BitRateUnit::MBPS;
-        return new self($value, $displayUnit ?? $unit, $unit->bitsFactor());
+        return new self($value, $displayUnit ?? BitRateUnit::MBPS, RateFactors::MBPS + 0);
     }
 
     public static function gbps(int|float $value, ?BitRateUnit $displayUnit = null): self
     {
-        $unit = BitRateUnit::GBPS;
-        return new self($value, $displayUnit ?? $unit, $unit->bitsFactor());
+        return new self($value, $displayUnit ?? BitRateUnit::GBPS, RateFactors::GBPS + 0);
     }
 
     public static function tbps(int|float $value, ?BitRateUnit $displayUnit = null): self
     {
-        $unit = BitRateUnit::TBPS;
-        return new self($value, $displayUnit ?? $unit, $unit->bitsFactor());
+        return new self($value, $displayUnit ?? BitRateUnit::TBPS, RateFactors::TBPS + 0);
     }
     public static function bytesPerSecond(int|float $value, ?BitRateUnit $displayUnit = null): self
     {
-        $unit = BitRateUnit::BPS_BYTE;
-        return new self($value, $displayUnit ?? $unit, $unit->bitsFactor());
+        return new self($value, $displayUnit ?? BitRateUnit::BPS_BYTE, RateFactors::BPS_BYTE + 0);
     }
 
     public static function kilobytesPerSecond(int|float $value, ?BitRateUnit $displayUnit = null): self
     {
-        $unit = BitRateUnit::KBPS_BYTE;
-        return new self($value, $displayUnit ?? $unit, $unit->bitsFactor());
+        return new self($value, $displayUnit ?? BitRateUnit::KBPS_BYTE, RateFactors::KBPS_BYTE + 0);
     }
 
     public static function megabytesPerSecond(int|float $value, ?BitRateUnit $displayUnit = null): self
     {
-        $unit = BitRateUnit::MBPS_BYTE;
-        return new self($value, $displayUnit ?? $unit, $unit->bitsFactor());
+        return new self($value, $displayUnit ?? BitRateUnit::MBPS_BYTE, RateFactors::MBPS_BYTE + 0);
     }
 
     public static function gigabytesPerSecond(int|float $value, ?BitRateUnit $displayUnit = null): self
     {
-        $unit = BitRateUnit::GBPS_BYTE;
-        return new self($value, $displayUnit ?? $unit, $unit->bitsFactor());
+        return new self($value, $displayUnit ?? BitRateUnit::GBPS_BYTE, RateFactors::GBPS_BYTE + 0);
     }
 
     public static function terabytesPerSecond(int|float $value, ?BitRateUnit $displayUnit = null): self
     {
-        $unit = BitRateUnit::TBPS_BYTE;
-        return new self($value, $displayUnit ?? $unit, $unit->bitsFactor());
+        return new self($value, $displayUnit ?? BitRateUnit::TBPS_BYTE, RateFactors::TBPS_BYTE + 0);
     }
 
 

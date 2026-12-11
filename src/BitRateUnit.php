@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use Componenta\Stdlib\Internal\RateFactors;
+
 /**
  * Data-transfer rate units.
  *
@@ -30,30 +32,16 @@ enum BitRateUnit: string
     case GBPS_BYTE = 'GBps';
     case TBPS_BYTE = 'TBps';
 
-    /** Canonical exact bit-per-second coefficients on either native width. */
-    private const array FACTORS = [
-        'bps' => 1,
-        'Kbps' => 1_000,
-        'Mbps' => 1_000_000,
-        'Gbps' => 1_000_000_000,
-        'Tbps' => '1000000000000',
-        'Bps' => 8,
-        'KBps' => 8_000,
-        'MBps' => 8_000_000,
-        'GBps' => '8000000000',
-        'TBps' => '8000000000000',
-    ];
-
     /** Returns the native representation of the bits-per-second factor. */
     public function bitsFactor(): int|float
     {
-        return self::FACTORS[$this->value] + 0;
+        return RateFactors::BY_LABEL[$this->value] + 0;
     }
 
     /** Returns the exact decimal integer factor without narrowing. */
     public function decimalBitsFactor(): string
     {
-        return (string) self::FACTORS[$this->value];
+        return (string) RateFactors::BY_LABEL[$this->value];
     }
 
     /**
