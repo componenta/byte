@@ -36,11 +36,12 @@ if (($argv[1] ?? '') === '--worker') {
         }
     });
     requireCondition(in_array($variant, ['before', 'after'], true), 'Invalid benchmark variant.');
+    $sourceDirectory = DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR;
     foreach ([IntegerMath::class, NativeMath::class, NumberParser::class, Number::class, NativeResultMode::class] as $class) {
-        requireCondition(str_starts_with((new ReflectionClass($class))->getFileName(), $numberRoot . '/src/'), 'Wrong Number source.');
+        requireCondition(str_starts_with((new ReflectionClass($class))->getFileName(), $numberRoot . $sourceDirectory), 'Wrong Number source.');
     }
     foreach ([Byte::class, BitRate::class] as $class) {
-        requireCondition(str_starts_with((new ReflectionClass($class))->getFileName(), $byteRoot . '/src/'), 'Wrong Byte source.');
+        requireCondition(str_starts_with((new ReflectionClass($class))->getFileName(), $byteRoot . $sourceDirectory), 'Wrong Byte source.');
     }
     $legacy = $variant === 'before' && $baselineMode === 'legacy';
     $mode = $legacy ? NativeResultMode::Promoting : NativeResultMode::PreferInteger;
