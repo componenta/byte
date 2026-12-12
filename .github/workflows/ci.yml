@@ -31,6 +31,9 @@ jobs:
           set -euo pipefail
           test "$(git -C .integration-number rev-parse HEAD)" = "dd4d4d7842329638f9c18e61707c84e737751858"
           composer config --json repositories.unified-number '{"type":"path","url":".integration-number","options":{"symlink":false,"versions":{"componenta/number":"1.2.0"}}}'
+      - uses: componenta/skeleton/.github/actions/source-packages@2a2a36d876f9ab1857c748f225901165f48e9fde
+        with:
+          packages: 'number'
       - run: composer update --no-interaction --no-progress --prefer-dist
       - name: Verify the exact installed Number candidate
         if: github.ref == 'refs/heads/refactor/unify-byte-number'
