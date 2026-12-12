@@ -109,6 +109,31 @@ if (($argv[1] ?? '') === '--worker') {
         ],
     ];
     if ($baselineMode === 'current') {
+        // Public aggregation with exact independent typed expectations.
+        $cases['byte-sum-4'] = [
+            static fn (int $i): int|float => Byte::sum([$i, 2, 4, 6])->value,
+            static fn (int $i): int => $i + 12, 10000,
+        ];
+        $cases['byte-average-integral-4'] = [
+            static fn (int $i): int|float => Byte::average([$i, $i + 2, $i + 4, $i + 6])->value,
+            static fn (int $i): int => $i + 3, 10000,
+        ];
+        $cases['byte-average-fractional-32'] = [
+            static fn (int $i): int|float => Byte::average($ascending)->value,
+            static fn (int $i): float => 16.5, 4000,
+        ];
+        $cases['bitrate-average-integral-floats'] = [
+            static fn (int $i): int|float => BitRate::average([$i + 2.0, $i + 4.0, $i + 6.0])->value,
+            static fn (int $i): int => $i + 4, 8000,
+        ];
+        $cases['bitrate-average-fractional'] = [
+            static fn (int $i): int|float => BitRate::average([$i, $i + 1])->value,
+            static fn (int $i): float => $i + 0.5, 8000,
+        ];
+        $cases['byte-average-exact-overflow'] = [
+            static fn (int $i): int|float => Byte::average([PHP_INT_MAX - $i, PHP_INT_MAX - $i])->value,
+            static fn (int $i): int => PHP_INT_MAX - $i, 1000,
+        ];
         // Both current revisions expose exact decimal metadata. Independent
         // small unit coefficients are representable on either native width.
         $units = [ByteUnit::B, ByteUnit::KB, ByteUnit::MB, ByteUnit::GB, ByteUnit::KIB, ByteUnit::MIB, ByteUnit::GIB];
