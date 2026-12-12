@@ -29,7 +29,7 @@ spl_autoload_register(static function (string $class) use ($roots): void {
 });
 foreach ([NativeMath::class => $numberRoot, Byte::class => $byteRoot, BitRate::class => $byteRoot] as $class => $root) {
     $file = (new ReflectionClass($class))->getFileName();
-    if ($file === false || !str_starts_with($file, $root . '/src/')) {
+    if ($file === false || !str_starts_with($file, $root . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR)) {
         throw new RuntimeException('Unexpected source: ' . $class);
     }
 }
