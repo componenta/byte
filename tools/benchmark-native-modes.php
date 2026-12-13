@@ -110,6 +110,82 @@ if (($argv[1] ?? '') === '--worker') {
         ],
     ];
     if ($baselineMode === 'current') {
+        // Measure the public integer-lexeme scaling path independently of
+        // fractional/exponent inputs and the native arithmetic factories.
+        $cases['byte-parse-int-si'] = [
+            static fn (int $i): int|float => Byte::parse((12345 + $i) . ' kB'),
+            static fn (int $i): int => (12345 + $i) * 1000, 10000,
+        ];
+        $cases['byte-parse-int-iec'] = [
+            static fn (int $i): int|float => Byte::parse((12345 + $i) . ' KiB'),
+            static fn (int $i): int => (12345 + $i) * 1024, 10000,
+        ];
+        $cases['byte-parse-int-signed'] = [
+            static fn (int $i): int|float => Byte::parse('-000' . (12345 + $i) . ' kB'),
+            static fn (int $i): int => -(12345 + $i) * 1000, 10000,
+        ];
+        $cases['byte-parse-whole-int-si'] = [
+            static fn (int $i): int => Byte::parseWholeBytes((12345 + $i) . ' kB'),
+            static fn (int $i): int => (12345 + $i) * 1000, 10000,
+        ];
+        $cases['byte-parse-whole-int-iec'] = [
+            static fn (int $i): int => Byte::parseWholeBytes((12345 + $i) . ' KiB'),
+            static fn (int $i): int => (12345 + $i) * 1024, 10000,
+        ];
+        $cases['bitrate-parse-int-bit-unit'] = [
+            static fn (int $i): int|float => BitRate::parse((12345 + $i) . ' Kbps'),
+            static fn (int $i): int => (12345 + $i) * 1000, 10000,
+        ];
+        $cases['bitrate-parse-int-byte-unit'] = [
+            static fn (int $i): int|float => BitRate::parse((12345 + $i) . ' KBps'),
+            static fn (int $i): int => (12345 + $i) * 8000, 10000,
+        ];
+
+        // Exact fits close to the native limit, an exact binary overflow,
+        // and a compensated exponent remain controls for the general path.
+        $wide = intdiv(PHP_INT_MAX, 1000);
+        $overflowOperand = intdiv(PHP_INT_MAX, 2) + 1;
+        $cases['byte-parse-int-wide-fit'] = [
+            static fn (int $i): int|float => Byte::parse(($wide - $i) . ' kB'),
+            static fn (int $i): int => ($wide - $i) * 1000, 4000,
+        ];
+        $cases['byte-parse-whole-int-wide-fit'] = [
+            static fn (int $i): int => Byte::parseWholeBytes(($wide - $i) . ' kB'),
+            static fn (int $i): int => ($wide - $i) * 1000, 4000,
+        ];
+        $cases['byte-parse-int-overflow'] = [
+            static fn (int $i): int|float => Byte::parse($overflowOperand . ' KiB'),
+            static fn (int $i): float => 2.0 ** (PHP_INT_SIZE * 8 + 8), 4000,
+        ];
+        $cases['byte-parse-whole-exponent'] = [
+            static fn (int $i): int => Byte::parseWholeBytes((12345 + $i) . 'e-3 kB'),
+            static fn (int $i): int => 12345 + $i, 10000,
+        ];
+        // Public aggregation with exact independent typed expectations.
+        $cases['byte-sum-4'] = [
+            static fn (int $i): int|float => Byte::sum([$i, 2, 4, 6])->value,
+            static fn (int $i): int => $i + 12, 10000,
+        ];
+        $cases['byte-average-integral-4'] = [
+            static fn (int $i): int|float => Byte::average([$i, $i + 2, $i + 4, $i + 6])->value,
+            static fn (int $i): int => $i + 3, 10000,
+        ];
+        $cases['byte-average-fractional-32'] = [
+            static fn (int $i): int|float => Byte::average($ascending)->value,
+            static fn (int $i): float => 16.5, 4000,
+        ];
+        $cases['bitrate-average-integral-floats'] = [
+            static fn (int $i): int|float => BitRate::average([$i + 2.0, $i + 4.0, $i + 6.0])->value,
+            static fn (int $i): int => $i + 4, 8000,
+        ];
+        $cases['bitrate-average-fractional'] = [
+            static fn (int $i): int|float => BitRate::average([$i, $i + 1])->value,
+            static fn (int $i): float => $i + 0.5, 8000,
+        ];
+        $cases['byte-average-exact-overflow'] = [
+            static fn (int $i): int|float => Byte::average([PHP_INT_MAX - $i, PHP_INT_MAX - $i])->value,
+            static fn (int $i): int => PHP_INT_MAX - $i, 1000,
+        ];
         // Both current revisions expose exact decimal metadata. Independent
         // small unit coefficients are representable on either native width.
         $units = [ByteUnit::B, ByteUnit::KB, ByteUnit::MB, ByteUnit::GB, ByteUnit::KIB, ByteUnit::MIB, ByteUnit::GIB];
@@ -196,8 +272,17 @@ foreach ($samples as $name => $byVariant) {
         requireCondition(count($values) === 7, 'Incomplete paired samples.');
         $medians[$variant] = round($values[3], 1);
     }
+    // Retain the original ratio-of-medians inputs and additionally
+    // report the median of the seven actual same-round relative changes.
+    $paired = [];
+    foreach ($byVariant['before'] as $round => $before) {
+        requireCondition($before > 0, 'Nonpositive baseline timing.');
+        $paired[] = 100.0 * ($byVariant['after'][$round] / $before - 1.0);
+    }
+    sort($paired, SORT_NUMERIC);
     echo 'BENCH ', json_encode([
         'scenario' => $name, 'php' => $metadata[0], 'integerBytes' => $metadata[1], 'opcache' => $opcacheMode === '1', 'rounds' => 7, 'baselineMode' => $baselineMode,
         'medianNs' => $medians, 'rawNs' => $byVariant,
+        'pairedMedianPercent' => $paired[3], 'pairedRangePercent' => [$paired[0], $paired[6]],
     ], JSON_THROW_ON_ERROR), PHP_EOL;
 }

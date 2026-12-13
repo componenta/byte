@@ -2,6 +2,9 @@ name: CI
 on: [push, pull_request]
 permissions:
   contents: read
+env:
+  NUMBER_REVISION: 3b8e2d40439e9997132cd344b2a73285f0f9e0a9
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,25 +21,27 @@ jobs:
           coverage: none
       - run: composer validate --strict
       - name: Checkout the exact Number candidate
-        if: github.ref == 'refs/heads/refactor/unify-byte-number'
+        id: number
+        if: github.ref == 'refs/heads/refactor/unify-byte-number' || github.ref == 'refs/heads/refactor/shared-contracts-20261212'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: componenta/number
-          ref: dd4d4d7842329638f9c18e61707c84e737751858
+          ref: ${{ env.NUMBER_REVISION }}
           path: .integration-number
           persist-credentials: false
       - name: Install unpublished Number only in the disposable CI checkout
-        if: github.ref == 'refs/heads/refactor/unify-byte-number'
+        if: steps.number.outcome == 'success'
         run: |
           set -euo pipefail
-          test "$(git -C .integration-number rev-parse HEAD)" = "dd4d4d7842329638f9c18e61707c84e737751858"
+          test "$(git -C .integration-number rev-parse HEAD)" = "$NUMBER_REVISION"
           composer config --json repositories.unified-number '{"type":"path","url":".integration-number","options":{"symlink":false,"versions":{"componenta/number":"1.2.0"}}}'
       - uses: componenta/skeleton/.github/actions/source-packages@2a2a36d876f9ab1857c748f225901165f48e9fde
+        if: steps.number.outcome == 'skipped'
         with:
           packages: 'number'
       - run: composer update --no-interaction --no-progress --prefer-dist
       - name: Verify the exact installed Number candidate
-        if: github.ref == 'refs/heads/refactor/unify-byte-number'
+        if: steps.number.outcome == 'success'
         run: |
           set -euo pipefail
           diff -qr .integration-number/src vendor/componenta/number/src
@@ -55,7 +60,7 @@ jobs:
       - run: vendor/bin/pest
       - run: composer audit --locked
       - name: Verify the exact Number candidate's own contracts
-        if: github.ref == 'refs/heads/refactor/unify-byte-number'
+        if: steps.number.outcome == 'success'
         working-directory: .integration-number
         run: |
           set -euo pipefail

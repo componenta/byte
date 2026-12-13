@@ -1,11 +1,14 @@
 name: Native arithmetic benchmark
 on:
   push:
-    branches: [refactor/unify-byte-number]
+    branches: [refactor/unify-byte-number, refactor/shared-contracts-20261212]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  NUMBER_REVISION: 3b8e2d40439e9997132cd344b2a73285f0f9e0a9
 
 jobs:
   paired:
@@ -33,7 +36,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: componenta/number
-          ref: dd4d4d7842329638f9c18e61707c84e737751858
+          ref: ${{ env.NUMBER_REVISION }}
           path: .candidate-number
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -41,6 +44,18 @@ jobs:
           repository: componenta/byte
           ref: 7a1ad176c3efa10c1455465a39da9834fbc84c6f
           path: .previous-byte
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: componenta/number
+          ref: dd4d4d7842329638f9c18e61707c84e737751858
+          path: .previous-number
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: componenta/number
+          ref: e8cabb25e90e12cc2e3e7c518b0bf689bfe97873
+          path: .aggregate-number
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
@@ -52,7 +67,7 @@ jobs:
           set -euo pipefail
           test "$(git -C .before-number rev-parse HEAD)" = "56d4f4d7b87c98493c17200e46ed9aa1b90421ac"
           test "$(git -C .before-byte rev-parse HEAD)" = "5e5391e5a2351ad868114b6760780ecde2ae071d"
-          test "$(git -C .candidate-number rev-parse HEAD)" = "dd4d4d7842329638f9c18e61707c84e737751858"
+          test "$(git -C .candidate-number rev-parse HEAD)" = "$NUMBER_REVISION"
           php -l tools/benchmark-native-modes.php
           php tools/benchmark-native-modes.php .before-number .before-byte .candidate-number 0
           php tools/benchmark-native-modes.php .before-number .before-byte .candidate-number 1
@@ -60,6 +75,26 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C .previous-byte rev-parse HEAD)" = "7a1ad176c3efa10c1455465a39da9834fbc84c6f"
-          test "$(git -C .candidate-number rev-parse HEAD)" = "dd4d4d7842329638f9c18e61707c84e737751858"
+          test "$(git -C .candidate-number rev-parse HEAD)" = "$NUMBER_REVISION"
           php tools/benchmark-native-modes.php .candidate-number .previous-byte .candidate-number 0 current
           php tools/benchmark-native-modes.php .candidate-number .previous-byte .candidate-number 1 current
+      - name: Isolate the Number change with identical Byte sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C .previous-number rev-parse HEAD)" = "dd4d4d7842329638f9c18e61707c84e737751858"
+          test "$(git -C .candidate-number rev-parse HEAD)" = "$NUMBER_REVISION"
+          echo "BENCHMARK_COMPARISON number-only"
+          php tools/benchmark-native-modes.php .previous-number . .candidate-number 0 current
+          php tools/benchmark-native-modes.php .previous-number . .candidate-number 1 current
+
+      - name: Measure consolidated parser changes with identical Byte sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C .candidate-number rev-parse HEAD)" = "$NUMBER_REVISION"
+          test "$(git -C .aggregate-number rev-parse HEAD)" = "e8cabb25e90e12cc2e3e7c518b0bf689bfe97873"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "BENCHMARK_COMPARISON consolidated-number-only"
+          php tools/benchmark-native-modes.php .aggregate-number . .candidate-number 0 current
+          php tools/benchmark-native-modes.php .aggregate-number . .candidate-number 1 current
