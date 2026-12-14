@@ -22,7 +22,7 @@ jobs:
       - run: composer validate --strict
       - name: Checkout the exact Number candidate
         id: number
-        if: github.ref == 'refs/heads/refactor/unify-byte-number' || github.ref == 'refs/heads/refactor/shared-contracts-20261212'
+        if: github.ref == 'refs/heads/refactor/shared-contracts-20261212'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: componenta/number

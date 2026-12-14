@@ -1,7 +1,7 @@
 name: Exact quantity conversion oracle
 on:
   push:
-    branches: [refactor/unify-byte-number, refactor/shared-contracts-20261212]
+    branches: [refactor/shared-contracts-20261212]
   workflow_dispatch:
 
 permissions:
