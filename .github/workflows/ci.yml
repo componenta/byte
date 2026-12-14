@@ -22,7 +22,7 @@ jobs:
       - run: composer validate --strict
       - name: Checkout the exact Number candidate
         id: number
-        if: github.ref == 'refs/heads/refactor/shared-contracts-20261212'
+        if: github.ref == 'refs/heads/dev'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: componenta/number
@@ -35,10 +35,11 @@ jobs:
           set -euo pipefail
           test "$(git -C .integration-number rev-parse HEAD)" = "$NUMBER_REVISION"
           composer config --json repositories.unified-number '{"type":"path","url":".integration-number","options":{"symlink":false,"versions":{"componenta/number":"1.2.0"}}}'
-      - uses: componenta/skeleton/.github/actions/source-packages@2a2a36d876f9ab1857c748f225901165f48e9fde
+      - uses: componenta/skeleton/.github/actions/source-packages@2c0aa0e7f18ed503844073c6c363c11c7b0056c8
         if: steps.number.outcome == 'skipped'
         with:
           packages: 'number'
+          package-commit: dd4d4d7842329638f9c18e61707c84e737751858
       - run: composer update --no-interaction --no-progress --prefer-dist
       - name: Verify the exact installed Number candidate
         if: steps.number.outcome == 'success'
