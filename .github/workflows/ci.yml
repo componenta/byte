@@ -35,7 +35,7 @@ jobs:
           set -euo pipefail
           test "$(git -C .integration-number rev-parse HEAD)" = "$NUMBER_REVISION"
           composer config --json repositories.unified-number '{"type":"path","url":".integration-number","options":{"symlink":false,"versions":{"componenta/number":"1.2.0"}}}'
-      - uses: componenta/skeleton/.github/actions/source-packages@846742991dd8994be7b95d45e2b9f6adfda6afa0
+      - uses: componenta/skeleton/.github/actions/source-packages@e76ff78d36d8b26984e426933e860b869e47da60
         if: steps.number.outcome == 'skipped'
         with:
           packages: 'number'
