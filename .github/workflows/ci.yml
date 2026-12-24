@@ -3,7 +3,7 @@ on: [push, pull_request]
 permissions:
   contents: read
 env:
-  NUMBER_REVISION: 3b8e2d40439e9997132cd344b2a73285f0f9e0a9
+  NUMBER_REVISION: d6b3f74f2b31b76535670bb8e6fae31cdb707930
 
 jobs:
   test:
@@ -39,7 +39,7 @@ jobs:
         if: steps.number.outcome == 'skipped'
         with:
           packages: 'number'
-          package-commit: dd4d4d7842329638f9c18e61707c84e737751858
+          package-commit: d6b3f74f2b31b76535670bb8e6fae31cdb707930
       - run: composer update --no-interaction --no-progress --prefer-dist
       - name: Verify the exact installed Number candidate
         if: steps.number.outcome == 'success'

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Stdlib;
 
 use Componenta\Stdlib\Internal\ByteFactors;
+use Componenta\Stdlib\Internal\QuantityOperands;
 
 enum ByteUnit: string implements ByteUnitInterface
 {
@@ -65,7 +66,7 @@ enum ByteUnit: string implements ByteUnitInterface
 
     public static function fromLabel(string $label): self
     {
-        $label = trim($label);
+        $label = QuantityOperands::trimWhitespace($label);
         if ($label === ByteFactors::KILOBYTE_ALIAS) {
             return ByteFactors::KILOBYTE_UNIT;
         }

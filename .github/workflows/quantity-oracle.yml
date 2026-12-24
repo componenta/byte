@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  NUMBER_REVISION: 3b8e2d40439e9997132cd344b2a73285f0f9e0a9
+  NUMBER_REVISION: d6b3f74f2b31b76535670bb8e6fae31cdb707930
 
 jobs:
   native:

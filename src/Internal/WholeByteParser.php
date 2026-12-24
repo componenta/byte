@@ -25,7 +25,7 @@ final class WholeByteParser
         if (strlen($size) > 512 || str_contains($size, "\0")) {
             throw new InvalidArgumentException('Invalid whole-byte size.');
         }
-        $literal = trim($size, " \t\r\n\v\f");
+        $literal = QuantityOperands::trimWhitespace($size);
         if (preg_match('/\A(?<number>[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(?:[ \t]*(?<unit>[A-Za-z]{1,3}))?\z/', $literal, $parts, PREG_UNMATCHED_AS_NULL) !== 1) {
             throw new InvalidArgumentException('Invalid whole-byte size.');
         }

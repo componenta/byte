@@ -8,7 +8,7 @@ use Componenta\Stdlib\BitRate;
 use Componenta\Stdlib\Byte;
 
 it('formats bytes using the best fitting binary unit', function (): void {
-    expect(Byte::mib(1.5)->toString())->toBe('1.5 MiB');
+    expect((string) Byte::mib(1.5))->toBe('1.5 MiB');
 });
 
 it('calculates transfer time from a bit rate value object', function (): void {
@@ -139,6 +139,7 @@ it('preserves the exact integer mean when the integer sum overflows', function (
 });
 
 it('exposes consistent SI and IEC unit metadata and conversion factors', function (): void {
+    expect(fn () => \Componenta\Stdlib\ByteUnit::fromLabel("\0KiB"))->toThrow(\ValueError::class);
     foreach (\Componenta\Stdlib\ByteUnit::cases() as $unit) {
         $factor = ($unit->isBinary() ? 1024 : 1000) ** $unit->exponent();
         expect($unit->multiplier())->toBe($factor)

@@ -171,16 +171,6 @@ final class BitRate implements \Stringable, \JsonSerializable
         return new self($bps, $displayUnit ?? $unit);
     }
 
-    /**
-     * Creates a BitRate from a raw bits-per-second value.
-     * Use when you already have bps and just need to wrap it.
-     */
-    public static function ofBps(int|float $bps, ?BitRateUnit $displayUnit = null): self
-    {
-        return new self($bps, $displayUnit ?? BitRateUnit::MBPS);
-    }
-
-
     public function __toString(): string
     {
         return $this->toString();
@@ -420,23 +410,7 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     public function inRanges(array $ranges, string $mode = Byte::MODE_ANY): bool
     {
-        $results = [];
-
-        foreach ($ranges as $range) {
-            if (!is_array($range) || !array_is_list($range) || count($range) !== 2) {
-                throw new \InvalidArgumentException(
-                    'Each range must be a two-element array [min, max].'
-                );
-            }
-
-            $results[] = $this->between($range[0], $range[1]);
-        }
-
-        return match ($mode) {
-            Byte::MODE_ALL => !in_array(false, $results, true),
-            Byte::MODE_ANY => in_array(true, $results, true),
-            default => throw new \InvalidArgumentException("Invalid mode: $mode"),
-        };
+        return QuantityOperands::inRanges($ranges, $this->between(...), $mode);
     }
 
 
@@ -575,13 +549,6 @@ final class BitRate implements \Stringable, \JsonSerializable
         }
     }
 
-    /** Alias of {@see calculateTransferAmount()}. */
-    public function estimateFileSize(int|float $seconds): Byte
-    {
-        return $this->calculateTransferAmount($seconds);
-    }
-
-
     /**
      * @param array<self|int|float|string> $rates
      * @throws \InvalidArgumentException If the array is empty.
@@ -687,7 +654,7 @@ final class BitRate implements \Stringable, \JsonSerializable
      */
     private static function parseString(string $value): array
     {
-        $value = trim($value);
+        $value = QuantityOperands::trimWhitespace($value);
 
         if (!preg_match('/\A(\d*\.?\d+(?:[eE][+-]?\d+)?)\s*([a-zA-Z][a-zA-Z _\/-]*)\z/', $value, $matches)) {
             throw new \InvalidArgumentException(
@@ -739,6 +706,11 @@ final class BitRate implements \Stringable, \JsonSerializable
                     : $operand + 0;
             } catch (NumberOverflowException $error) {
                 throw new \InvalidArgumentException('Bit rate must be finite.', previous: $error);
+            }
+
+            // A negative decimal can round to zero. Preserve exact zero, including -0.
+            if ($result === 0.0 && is_string($operand) && NumericComparator::compareDecimal($operand, 0) < 0) {
+                throw new \InvalidArgumentException('BitRate value must be >= 0.');
             }
 
             if (!is_finite($result) || $result < 0) {

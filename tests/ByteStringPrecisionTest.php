@@ -30,7 +30,9 @@ it('retains the numeric, scientific and binary unit value types', function (): v
         ->and(Byte::parse('1.5e1 kB'))->toBe(15_000.0)
         ->and(fdiv(1.0, Byte::parse('-0.0 kB')))->toBe(INF)
         ->and(Byte::parse('1.5 KiB'))->toBe(1536.0)
-        ->and(Byte::parse('1 KiB'))->toBe(1024);
+        ->and(Byte::parse('1 KiB'))->toBe(1024)
+        ->and(fn () => Byte::parse("1 KiB\0"))->toThrow(\InvalidArgumentException::class)
+        ->and(Byte::parse("\f1 KiB\f"))->toBe(1024);
 });
 
 it('retains exact native integers above binary64 precision when a unit is present', function (): void {
@@ -147,7 +149,6 @@ it('uses the named rate factory display default when an optional unit is null', 
         ['megabytesPerSecond', BitRateUnit::MBPS_BYTE, 16_000_000],
         ['gigabytesPerSecond', BitRateUnit::GBPS_BYTE, 16_000_000_000],
         ['terabytesPerSecond', BitRateUnit::TBPS_BYTE, 16_000_000_000_000],
-        ['ofBps', BitRateUnit::MBPS, 2],
     ] as [$factory, $unit, $expected]) {
         $default = BitRate::$factory(2);
         $implicit = BitRate::$factory(2, null);
@@ -159,4 +160,8 @@ it('uses the named rate factory display default when an optional unit is null', 
             ->and($explicit->value)->toBe($expected)
             ->and($explicit->displayUnit)->toBe(BitRateUnit::BPS_BYTE);
     }
+
+    $raw = BitRate::bps(2, BitRateUnit::MBPS);
+    expect($raw->toBits())->toBe(2)
+        ->and($raw->displayUnit)->toBe(BitRateUnit::MBPS);
 });

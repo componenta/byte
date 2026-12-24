@@ -112,9 +112,6 @@ final class Byte implements \Stringable
         return new self(self::convertUnit($value, self::resolveUnit($unit), false));
     }
 
-    /**
-     * Creates a Byte instance from a bit value.
-     */
     public static function kib(int|float $value): self
     {
         return new self(self::convertUnit($value, ByteUnit::KIB, false));
@@ -176,16 +173,10 @@ final class Byte implements \Stringable
         return self::humanize($this->value);
     }
 
-    /** Alias of __toString(). */
-    public function toString(): string
-    {
-        return self::humanize($this->value);
-    }
-
     /**
      * Converts the byte value to the specified unit and returns a formatted string.
      *
-     * @param string   $unit      Target unit, case-insensitive (e.g. 'MB', 'gb').
+     * @param string|ByteUnit $unit Target unit, e.g. 'MB' or 'GiB'. Labels are case-sensitive.
      * @param int|null $precision Decimal places to round to; null means no rounding.
      * @param string   $delim     Delimiter between number and unit label.
      *
@@ -278,6 +269,7 @@ final class Byte implements \Stringable
         return NumericComparator::compareNative($this->value, self::parse($operand));
     }
 
+    /** @param self|int|float|string|array<self|int|float|string> $operand */
     public function equalTo(Byte|int|float|string|array $operand, string $mode = self::MODE_ALL): bool
     {
         return $this->applyComparisonMode(
@@ -287,6 +279,7 @@ final class Byte implements \Stringable
         );
     }
 
+    /** @param self|int|float|string|array<self|int|float|string> $operand */
     public function lessThan(Byte|int|float|string|array $operand, string $mode = self::MODE_ALL): bool
     {
         return $this->applyComparisonMode(
@@ -296,6 +289,7 @@ final class Byte implements \Stringable
         );
     }
 
+    /** @param self|int|float|string|array<self|int|float|string> $operand */
     public function greaterThan(Byte|int|float|string|array $operand, string $mode = self::MODE_ALL): bool
     {
         return $this->applyComparisonMode(
@@ -305,6 +299,7 @@ final class Byte implements \Stringable
         );
     }
 
+    /** @param self|int|float|string|array<self|int|float|string> $operand */
     public function lessThanOrEqual(Byte|int|float|string|array $operand, string $mode = self::MODE_ALL): bool
     {
         return $this->applyComparisonMode(
@@ -314,6 +309,7 @@ final class Byte implements \Stringable
         );
     }
 
+    /** @param self|int|float|string|array<self|int|float|string> $operand */
     public function greaterThanOrEqual(Byte|int|float|string|array $operand, string $mode = self::MODE_ALL): bool
     {
         return $this->applyComparisonMode(
@@ -340,23 +336,7 @@ final class Byte implements \Stringable
      */
     public function inRanges(array $ranges, string $mode = self::MODE_ANY): bool
     {
-        $results = [];
-
-        foreach ($ranges as $range) {
-            if (!is_array($range) || !array_is_list($range) || count($range) !== 2) {
-                throw new \InvalidArgumentException(
-                    'Each range must be an array with exactly two elements [min, max].'
-                );
-            }
-
-            $results[] = $this->between($range[0], $range[1]);
-        }
-
-        return match ($mode) {
-            self::MODE_ALL => !in_array(false, $results, true),
-            self::MODE_ANY => in_array(true, $results, true),
-            default        => throw new \InvalidArgumentException("Invalid mode: $mode"),
-        };
+        return QuantityOperands::inRanges($ranges, $this->between(...), $mode);
     }
 
 
@@ -431,14 +411,14 @@ final class Byte implements \Stringable
         return new self(abs($this->value));
     }
 
-    /** Returns a new instance with the larger of this value and the given operand(s). */
+    /** @param self|int|float|string|array<self|int|float|string> $values */
     public function max(Byte|int|float|string|array $values): self
     {
         $numbers = QuantityOperands::numbers(is_array($values) ? $values : [$values], self::parse(...), $this->value);
         return new self(NumericAggregate::max($numbers));
     }
 
-    /** Returns a new instance with the smaller of this value and the given operand(s). */
+    /** @param self|int|float|string|array<self|int|float|string> $values */
     public function min(Byte|int|float|string|array $values): self
     {
         $numbers = QuantityOperands::numbers(is_array($values) ? $values : [$values], self::parse(...), $this->value);
@@ -614,7 +594,8 @@ final class Byte implements \Stringable
             $number = $value;
             $factor = '1';
         } else {
-            if (!preg_match('/\A([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-z]{1,3})\z/', trim($value), $matches)) {
+            $literal = QuantityOperands::trimWhitespace($value);
+            if (!preg_match('/\A([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-z]{1,3})\z/', $literal, $matches)) {
                 throw new \InvalidArgumentException('Expected a number followed by a byte unit.');
             }
             $number = $matches[1];
@@ -688,6 +669,7 @@ final class Byte implements \Stringable
     /**
      * Applies a boolean predicate against one value or an array, respecting MODE_ALL / MODE_ANY.
      *
+     * @param self|int|float|string|array<self|int|float|string> $operand
      * @param callable(Byte|int|float|string): bool $predicate
      *
      * @throws \InvalidArgumentException On invalid mode.
@@ -705,13 +687,7 @@ final class Byte implements \Stringable
             return $predicate($operand);
         }
 
-        $results = array_map($predicate, $operand);
-
-        return match ($mode) {
-            self::MODE_ALL => !in_array(false, $results, true),
-            self::MODE_ANY => in_array(true, $results, true),
-            default        => throw new \InvalidArgumentException("Invalid mode: $mode"),
-        };
+        return QuantityOperands::matches($operand, $predicate, $mode);
     }
 
     private static function formatSeconds(float $seconds): string

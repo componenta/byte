@@ -39,7 +39,9 @@ it('parses case-sensitive bit and byte rate symbols', function (): void {
     expect(BitRate::fromHumanReadable('1 Mb/s')->value)->toBe(1000000)
         ->and(BitRate::fromHumanReadable('1 MB/s')->value)->toBe(8000000)
         ->and(BitRate::fromHumanReadable('1 b/s')->value)->toBe(1)
-        ->and(BitRate::fromHumanReadable('1 B/s')->value)->toBe(8);
+        ->and(BitRate::fromHumanReadable('1 B/s')->value)->toBe(8)
+        ->and(fn () => BitRate::fromHumanReadable("\0001 b/s"))->toThrow(\InvalidArgumentException::class)
+        ->and(BitRate::fromHumanReadable("\f1 B/s\f")->value)->toBe(8);
 });
 
 it('keeps ordering and equality consistent', function (): void {

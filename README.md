@@ -106,4 +106,18 @@ Numeric factories and unit conversions now use Number's native arithmetic, with 
 
 `BitRate::parse()` resolves a rate object, native number, unitless decimal string, or labeled rate string to its finite nonnegative bits-per-second value. All rate operands, including `Byte::getTransferTime()`, use this parser. Unitless scientific notation is normalized by Number before narrowing, even when a long coefficient and exponent cancel. Zero rates remain invalid for transfer-time calculations.
 
-Named BitRate factories accept an optional display unit. Omission and explicit `null` select the same factory-specific display unit, as in the general `from()` factory. An explicit `BitRateUnit` changes display only, never the numerical source factor. `ofBps()` retains its historical Mbps display default; `bps()` uses bps.
+Named BitRate factories accept an optional `displayUnit`. Omitting it or passing `null` selects the factory’s own unit. String conversion automatically chooses the scale within that unit’s bit or byte family. For example, `BitRate::bps(2_000_000)` formats as `2 Mbps`. Use `$rate->toString(BitRateUnit::BPS)` to force bps.
+
+Size and rate literals and unit labels accept surrounding ASCII whitespace and reject NUL bytes. A negative decimal rate such as `'-1e-9999'` is invalid even when it would round to zero. A unitless `'-0'` represents zero.
+
+`Byte::inRanges()` and `BitRate::inRanges()` take inclusive pairs `[min, max]`. Every pair must have exactly two entries indexed by 0 and 1, including pairs after a match. For an empty list `Byte::MODE_ANY` returns `false` and `Byte::MODE_ALL` returns `true`.
+
+## Migration
+
+| Removed call | Current call |
+|---|---|
+| `$size->toString()` on Byte | `(string) $size` |
+| `BitRate::ofBps($value)` | `BitRate::bps($value, BitRateUnit::MBPS)` |
+| `$rate->estimateFileSize($seconds)` | `$rate->calculateTransferAmount($seconds)` |
+
+If you already specify a display unit, pass it as the second argument to `bps()`. `BitRate::toString()` still accepts formatting options.

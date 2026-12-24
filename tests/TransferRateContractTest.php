@@ -65,12 +65,15 @@ it('reports invalid NaN inputs without emitting PHP warnings', function (): void
     }
 });
 
-it('uses the exact numeric rate parser for transfer time even with a long cancelling exponent', function (): void {
+it('preserves the sign of decimal rate operands and handles a long cancelling exponent', function (): void {
     // Decimal coefficient 10^100000 scaled by 10^-100000 is exactly one.
     // The transfer of one byte at one bit per second takes eight seconds.
     $literal = '1' . str_repeat('0', 100_000) . 'e-100000';
     expect(BitRate::bps(1)->equalTo($literal))->toBeTrue()
-        ->and(Byte::b(1)->getTransferTime($literal))->toBe(8.0);
+        ->and(Byte::b(1)->getTransferTime($literal))->toBe(8.0)
+        ->and(BitRate::bps(0)->equalTo('1e-9999'))->toBeTrue()
+        ->and(BitRate::bps(0)->equalTo('-0e-9999'))->toBeTrue()
+        ->and(fn () => BitRate::bps(0)->equalTo(' -1e-9999 '))->toThrow(InvalidArgumentException::class);
 });
 
 it('resolves every supported rate label family without losing the bit or byte symbol', function (): void {
@@ -109,7 +112,7 @@ it('resolves every supported rate label family without losing the bit or byte sy
 });
 
 it('rejects unsupported rate labels with the original input in the diagnostic', function (): void {
-    foreach (['', 'B', 'bit', 'Mbit', 'PBps', 'KiBps', 'mBps/s', 'GB/', 'kbitsec', 'bytesps', 'kbyteps', "k\tbps", 'bps/s', '/s', 'MB/s/s', 'foo'] as $label) {
+    foreach (['', 'B', 'bit', 'Mbit', 'PBps', 'KiBps', 'mBps/s', 'GB/', 'kbitsec', 'bytesps', 'kbyteps', "k\tbps", 'bps/s', '/s', 'MB/s/s', 'foo', "Mbps\0"] as $label) {
         expect(fn () => BitRateUnit::fromLabel($label))->toThrow(ValueError::class, "Unknown bit-rate unit label: {$label}");
     }
 });

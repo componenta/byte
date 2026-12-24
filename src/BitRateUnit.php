@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use Componenta\Stdlib\Internal\QuantityOperands;
 use Componenta\Stdlib\Internal\RateFactors;
 
 /**
@@ -35,10 +36,14 @@ enum BitRateUnit: string
     /** Returns the native representation of the bits-per-second factor. */
     public function bitsFactor(): int|float
     {
-        return RateFactors::BY_LABEL[$this->value] + 0;
+        return $this->decimalBitsFactor() + 0;
     }
 
-    /** Returns the exact decimal integer factor without narrowing. */
+    /**
+     * Returns the exact decimal integer factor without narrowing.
+     *
+     * @return numeric-string
+     */
     public function decimalBitsFactor(): string
     {
         return (string) RateFactors::BY_LABEL[$this->value];
@@ -87,7 +92,7 @@ enum BitRateUnit: string
         if ($canonical !== null) {
             return $canonical;
         }
-        $normalized = str_replace([' ', '_', '-'], '', trim($label));
+        $normalized = str_replace([' ', '_', '-'], '', QuantityOperands::trimWhitespace($label));
         if (preg_match('/\A([kKmMgGtT]?)([bB])(?:[pP][sS]|\/[sS])\z/', $normalized, $symbol) === 1) {
             // Preserve the bit/byte symbol while canonicalizing the prefix and suffix.
             return self::from(strtoupper($symbol[1]) . $symbol[2] . 'ps');
