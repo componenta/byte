@@ -3,7 +3,7 @@ on: [push, pull_request]
 permissions:
   contents: read
 env:
-  NUMBER_REVISION: d6b3f74f2b31b76535670bb8e6fae31cdb707930
+  NUMBER_REVISION: 36fe8bce58279228eba940379bfd533098d9ab63
 
 jobs:
   test:
@@ -35,11 +35,11 @@ jobs:
           set -euo pipefail
           test "$(git -C .integration-number rev-parse HEAD)" = "$NUMBER_REVISION"
           composer config --json repositories.unified-number '{"type":"path","url":".integration-number","options":{"symlink":false,"versions":{"componenta/number":"1.2.0"}}}'
-      - uses: componenta/skeleton/.github/actions/source-packages@2c0aa0e7f18ed503844073c6c363c11c7b0056c8
+      - uses: componenta/skeleton/.github/actions/source-packages@846742991dd8994be7b95d45e2b9f6adfda6afa0
         if: steps.number.outcome == 'skipped'
         with:
           packages: 'number'
-          package-commit: d6b3f74f2b31b76535670bb8e6fae31cdb707930
+          package-commit: 36fe8bce58279228eba940379bfd533098d9ab63
       - run: composer update --no-interaction --no-progress --prefer-dist
       - name: Verify the exact installed Number candidate
         if: steps.number.outcome == 'success'
