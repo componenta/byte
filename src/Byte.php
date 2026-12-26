@@ -693,7 +693,8 @@ final class Byte implements \Stringable
     private static function formatSeconds(float $seconds): string
     {
         if ($seconds < 1) {
-            return round($seconds, 3) . ' seconds';
+            $rounded = round($seconds, 3);
+            return $rounded . ($rounded === 1.0 ? ' second' : ' seconds');
         }
 
         $seconds = round($seconds);

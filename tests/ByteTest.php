@@ -18,6 +18,17 @@ it('calculates transfer time from a bit rate value object', function (): void {
     expect($size->getTransferTime($rate))->toBe(1.048576);
 });
 
+it('formats transfer time using the unit of the displayed quantity', function (int $bytes, string $expected): void {
+    expect(Byte::b($bytes)->getFormattedTransferTime(BitRate::bps(80_000)))->toBe($expected);
+})->with([
+    'zero' => [0, '0 seconds'],
+    'fractional' => [5_000, '0.5 seconds'],
+    'rounds up below one second' => [9_999, '1 second'],
+    'exactly one second' => [10_000, '1 second'],
+    'rounds down above one second' => [10_001, '1 second'],
+    'minute and second' => [610_000, '1 minute, 1 second'],
+]);
+
 it('rejects zero transfer rate', function (): void {
     expect(fn () => Byte::kb(1)->getTransferTime(BitRate::bps(0)))
         ->toThrow(\InvalidArgumentException::class);
